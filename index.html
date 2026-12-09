@@ -42,6 +42,27 @@ button:disabled{opacity:.4;cursor:default}
 .tsep{width:24px;height:1px;background:var(--line);margin:4px 0}
 aside.panel{background:var(--panel);overflow-y:auto;min-height:0}
 #left{border-right:1px solid var(--line)}
+/* panneaux épinglables : épinglé = colonne, sinon tiroir */
+aside.panel.drawer{display:none;position:fixed;top:var(--hdrB,40px);bottom:24px;z-index:45;width:min(300px,82vw);background:var(--panel);box-shadow:0 14px 44px rgba(0,0,0,.6)}
+aside.panel.drawer.open{display:block}
+#left.drawer{left:var(--toolsW,46px);border-right:1px solid var(--line)}
+#right.drawer{right:var(--lyW,0px);border-left:1px solid var(--line)}
+.phead{display:flex;align-items:center;gap:4px;padding:6px 8px 6px 10px;border-bottom:1px solid var(--line);font-size:10.5px;text-transform:uppercase;letter-spacing:.9px;color:var(--mute);font-weight:700;position:sticky;top:0;background:var(--panel);z-index:2}
+.phead .grow{flex:1}
+.pbtn{padding:2px 7px;min-height:0;font-size:12px;line-height:18px}
+.pbtn.on{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+.ptool{display:none}.ptool.vis{display:flex}
+.ptool .tsw{width:22px;height:22px;border-radius:50%;border:2px solid #fff6;display:block}
+.sec.foldable>h3{cursor:pointer;user-select:none}
+.sec.foldable>h3::before{content:'▾';opacity:.55;margin-right:1px}
+.sec.folded>h3::before{content:'▸'}
+.sec.folded>*:not(h3){display:none!important}
+.sec.folded{padding-bottom:6px}
+/* iPad : menu Fichier */
+#hdrMenu{position:fixed;top:var(--hdrB,52px);left:8px;z-index:80;display:none;flex-direction:column;gap:5px;padding:8px;min-width:230px;border-radius:10px;background:var(--panel);border:1px solid var(--line);box-shadow:0 14px 44px rgba(0,0,0,.6)}
+#hdrMenu.open{display:flex}
+#hdrMenu>button,#hdrMenu>select{width:100%;text-align:left;justify-content:flex-start}
+#hdrMenu .sep{height:1px;width:auto;margin:3px 0;background:var(--line)}
 #right{border-left:1px solid var(--line)}
 #layersCol{border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;overflow:hidden}
 #layersCol #secLayers{flex:1;display:flex;flex-direction:column;min-height:0;border-bottom:0}
@@ -137,6 +158,8 @@ footer b{color:var(--text);font-weight:600}
 .abrset button{padding:0 5px;font-size:10px}
 #secBL{display:flex;flex-direction:column;min-height:0}
 #brushList{display:flex;flex-direction:column;gap:1px;overflow:auto;margin-top:6px;max-height:calc(100vh - 300px);padding-right:2px}
+.bl-g.bl-set{cursor:pointer;user-select:none}.bl-g.bl-set:hover{color:var(--text)}
+.bl-i canvas.th:not([width]),.bl-i canvas.st:not([width]){background:#121317}
 .bl-g{font-size:10px;color:var(--mute);text-transform:uppercase;letter-spacing:.8px;margin:8px 2px 3px;display:flex;align-items:center;gap:4px}
 .bl-g:first-child{margin-top:0}.bl-g span{flex:1}.bl-g button{padding:0 6px;font-size:11px;line-height:16px}
 .bl-i{display:grid;grid-template-columns:36px 1fr;grid-template-rows:auto auto;column-gap:7px;align-items:center;padding:3px 4px;border-radius:6px;cursor:pointer;border:1px solid transparent;user-select:none}
@@ -293,6 +316,9 @@ body.simple.pinLayers #secLayers .note{display:none}
       <div class="tsep"></div>
       <button class="tool" id="tFill" title="Remplir les canaux actifs avec leur valeur (G)"><svg viewBox="0 0 24 24"><path d="M5 11l7-7 7 7-7 7z"/><path d="M5 11h14"/><path d="M20 15c0 1.5-1 2.5-1 3.5a1 1 0 0 0 2 0c0-1-1-2-1-3.5z"/></svg></button>
       <button class="tool" id="tSwapView" title="Afficher le canal suivant en 2D (C)"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="10" height="10" rx="2"/><rect x="10" y="10" width="10" height="10" rx="2"/></svg></button>
+      <div class="tsep ptool" id="tPanSep"></div>
+      <button class="tool ptool" id="tBrushes" title="Brushes"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></button>
+      <button class="tool ptool" id="tSettings" title="Couleur, canaux et réglages"><span class="tsw" id="tSetSw"></span></button>
     </nav>
 
     <aside class="panel" id="left">
@@ -540,6 +566,8 @@ const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
 /* =========================================================================
    Document & channels
    ========================================================================= */
+const LOWPOWER = (window.matchMedia && matchMedia('(pointer:coarse)').matches) || /iPad|iPhone/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const dpr2D = () => Math.min(window.devicePixelRatio || 1, LOWPOWER ? 1.5 : 4);
 const SIZES = [64, 128, 256, 512, 1024, 2048, 4096];
 const CH_DEFS = [
   { id: 'color',  name: 'Base Color', short: 'BaseColor', type: 'rgb',  def: '#808080', value: '#000000', paint: true },
@@ -883,7 +911,7 @@ function buildTip() {
     const n = customTipSrc.width;
     if (tipCanvas.width !== n) { tipCanvas.width = tipCanvas.height = n; } else ctx.clearRect(0, 0, n, n);
     ctx.drawImage(customTipSrc, 0, 0, n, n);
-    drawTipPreview(); renderAbrLib(); return;
+    drawTipPreview(); if (!blBusy && typeof updateBrushSel === 'function') updateBrushSel(); return;
   }
   if (tipCanvas.width !== TIP) { tipCanvas.width = tipCanvas.height = TIP; }
   ctx.clearRect(0, 0, TIP, TIP);
@@ -918,7 +946,7 @@ function buildTip() {
     const i = (y * TIP + x) * 4; d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = clamp(a, 0, 1) * 255;
   }
   ctx.putImageData(img, 0, 0);
-  drawTipPreview(); renderAbrLib();
+  drawTipPreview(); if (!blBusy && typeof updateBrushSel === 'function') updateBrushSel();
 }
 function drawTipPreview() {
   const c = $('#tipPrev'), x = c.getContext('2d');
@@ -1136,7 +1164,7 @@ async function loadAbrFiles(files) {
       const buf = await f.arrayBuffer();
       const r = /\.pmb$/i.test(f.name) ? await parsePMB(buf) : { set: f.name.replace(/\.abr$/i, ''), list: parseABR(buf) };
       if (!r.list.length) { toast(f.name + ' : aucune brush échantillonnée'); continue; }
-      addBrushSet(r.set, r.list); total += r.list.length; lastSet = r.set;
+      addBrushSet(r.set, r.list); total += r.list.length; lastSet = r.set; BL_OPEN.add(r.set);
     } catch (err) { toast(f.name + ' : ' + err.message, 3500); }
   }
   renderAbrLib();
@@ -1837,7 +1865,7 @@ function zoomAt(sx, sy, factor) {
 let needCur = false;
 function drawCursor() { // curseur du pinceau : canvas séparé, sans redessiner la texture
   needCur = false;
-  const cc = $('#c2dCur'), dpr = window.devicePixelRatio || 1, [w, h] = viewSize(), cw = Math.round(w * dpr), chh = Math.round(h * dpr);
+  const cc = $('#c2dCur'), dpr = dpr2D(), [w, h] = viewSize(), cw = Math.round(w * dpr), chh = Math.round(h * dpr);
   if (cc.width !== cw || cc.height !== chh) { cc.width = cw; cc.height = chh; }
   const g = cc.getContext('2d'); g.clearRect(0, 0, cw, chh);
   if (V.inside && !panning && S.tool !== 'picker' && !altDown) {
@@ -1865,7 +1893,7 @@ function dispSrc(ch, z) {
 }
 function draw2D() {
   need2D = false;
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = dpr2D();
   const [w, h] = viewSize();
   const cw = Math.round(w * dpr), chh = Math.round(h * dpr);
   if (c2d.width !== cw || c2d.height !== chh) { c2d.width = cw; c2d.height = chh; }
@@ -2004,7 +2032,7 @@ function updatePos(tx, ty) {
    ========================================================================= */
 const c3d = $('#c3d');
 const renderer = new THREE.WebGLRenderer({ canvas: c3d, antialias: true });
-renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+renderer.setPixelRatio(Math.min(LOWPOWER ? 1.25 : 2, window.devicePixelRatio || 1));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;
 const scene = new THREE.Scene();
@@ -2221,6 +2249,7 @@ let texForce = false, lastUp = 0;
 function uploadTextures() {
   const now = performance.now(), px = S.W * S.H;
   const interval = px >= 4096 * 4096 ? 260 : px >= 2048 * 2048 ? 120 : px >= 1024 * 1024 ? 45 : 16;
+  if (LOWPOWER && stroke && !texForce) return; // iPad : la 3D se met à jour au lever du stylet
   if (!texForce && now - lastUp < interval) return;
   let up = false;
   for (const id of ORDER) { const ch = CH[id]; if (ch.texDirty) { ch.tex.needsUpdate = true; ch.texDirty = false; up = true; if (id === 'color') { if (L2.cnTex) L2.cnTex.needsUpdate = true; if (cnTex3) cnTex3.needsUpdate = true; } } }
@@ -2469,6 +2498,7 @@ const PRESETS = [
 ];
 /* ---- liste des brushes + fenêtre d'édition ---- */
 let blBusy = false, blKey = 'p:0';
+const BL_OPEN = new Set(); try { for (const x of JSON.parse(localStorage.getItem('pm_setOpen') || '[]')) BL_OPEN.add(x); } catch (_) {}
 const blCache = new Map();
 const USERB = [];
 try { for (const u of JSON.parse(localStorage.getItem('pm_userBrushes') || '[]')) USERB.push(u); } catch (_) {}
@@ -2531,10 +2561,39 @@ function applyUserBrush(u, silent) {
   }
   if (!silent) { buildTip(); syncBrushUI(); }
 }
+// aperçus fabriqués seulement quand la brush devient visible, par petits paquets (pas de blocage)
+let blObs = null, blQ = [], blPumping = false;
+function blPump() {
+  if (blPumping) return; blPumping = true;
+  const step = () => {
+    const t0 = performance.now();
+    while (blQ.length && performance.now() - t0 < 10) { const it = blQ.shift(); if (it.isConnected) blFill(it); }
+    if (blQ.length) setTimeout(step, 30); else blPumping = false;
+  };
+  setTimeout(step, 0);
+}
+function blFill(it) {
+  const key = it.dataset.key; let pv = blCache.get(key);
+  if (!pv) { pv = makePreview(it._mk); blCache.set(key, pv); }
+  const th = it.querySelector('.th'), st = it.querySelector('.st');
+  if (th !== pv.th) th.replaceWith(pv.th); if (st !== pv.st) st.replaceWith(pv.st);
+}
+function updateBrushSel() { // sélection seule, sans reconstruire la liste
+  const L = $('#brushList'); if (!L) return;
+  for (const x of L.querySelectorAll('.bl-i.on')) x.classList.remove('on');
+  for (const x of L.querySelectorAll('.bl-i')) if (x.dataset.key === blKey) x.classList.add('on');
+  updateBrushWinPrev();
+}
 function blItem(key, name, mk, onPick, onCtx) {
-  let pv = blCache.get(key); if (!pv) { pv = makePreview(mk); blCache.set(key, pv); }
-  const it = el('div', { class: 'bl-i' + (blKey === key ? ' on' : ''), title: name + ' — double-clic : modifier' + (onCtx ? ' · clic droit : supprimer' : '') }, pv.th, el('div', { class: 'nm' }, name), pv.st);
-  it.onclick = () => { blKey = key; onPick(); renderBrushList(); };
+  const pv = blCache.get(key);
+  const th = pv ? pv.th : el('canvas', { class: 'th' }), st = pv ? pv.st : el('canvas', { class: 'st' });
+  const it = el('div', { class: 'bl-i' + (blKey === key ? ' on' : ''), title: name + ' — double-clic : modifier' + (onCtx ? ' · clic droit : supprimer' : '') }, th, el('div', { class: 'nm' }, name), st);
+  it.dataset.key = key; it._mk = mk;
+  if (!pv) {
+    if (!blObs && 'IntersectionObserver' in window) blObs = new IntersectionObserver(ents => { for (const e of ents) if (e.isIntersecting) { blObs.unobserve(e.target); blQ.push(e.target); } blPump(); }, { root: $('#brushList'), rootMargin: '150px' });
+    if (blObs) blObs.observe(it); else { blQ.push(it); blPump(); }
+  }
+  it.onclick = () => { blKey = key; onPick(); updateBrushSel(); };
   it.ondblclick = () => openBrushWin(true);
   it.oncontextmenu = e => { e.preventDefault(); onCtx && onCtx(); };
   return it;
@@ -2551,13 +2610,17 @@ function renderBrushList() {
       USERB.splice(USERB.indexOf(u), 1); saveUserB(); blCache.delete('u:' + u.id); renderBrushList();
     }));
   }
-  let set = null;
+  let set = null, open = false;
+  const counts = {}; for (const b of ABRLIB) counts[b.set] = (counts[b.set] || 0) + 1;
   for (const b of ABRLIB) {
     if (b.set !== set) {
-      set = b.set; const sName = set;
-      const del = el('button', { class: 'ghost', title: 'Retirer ce fichier .abr de la liste' }, '×'); del.onclick = () => { abrRemoveSet(sName, true); };
-      L.append(el('div', { class: 'bl-g' }, el('span', {}, set), del));
+      set = b.set; const sName = set; open = BL_OPEN.has(set);
+      const del = el('button', { class: 'ghost', title: 'Retirer ce pack de la liste' }, '×'); del.onclick = e => { e.stopPropagation(); abrRemoveSet(sName, true); };
+      const g = el('div', { class: 'bl-g bl-set', title: open ? 'Replier' : 'Déplier' }, el('span', {}, (open ? '▾ ' : '▸ ') + set + ' · ' + counts[set]), del);
+      g.onclick = () => { if (BL_OPEN.has(sName)) BL_OPEN.delete(sName); else BL_OPEN.add(sName); try { localStorage.setItem('pm_setOpen', JSON.stringify([...BL_OPEN])); } catch (_) {} renderBrushList(); };
+      L.append(g);
     }
+    if (!open) continue;
     L.append(blItem('a:' + b.id, b.name, () => { customTipSrc = abrTipCanvas(b); B.tip = 'custom'; B.abrId = b.id; if (b.spacing > 0) B.spacing = clamp(b.spacing, 0.02, 2); }, () => useAbr(b)));
   }
   L.scrollTop = sc;
@@ -2802,6 +2865,7 @@ function pickerFromHex(hex) {
 }
 function pickerHex() { return rgbToHex(...hsvToRgb(P.h, P.s, P.v)); }
 function drawPicker() {
+  { const ts = document.getElementById('tSetSw'); if (ts) ts.style.background = rgbToHex(...hsvToRgb(P.h, P.s, P.v)); }
   const sv = $('#sv'), g = sv.getContext('2d'), w = sv.width, h = sv.height;
   g.fillStyle = `hsl(${P.h},100%,50%)`; g.fillRect(0, 0, w, h);
   let gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#fff'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
@@ -3527,11 +3591,92 @@ $('#sbBrush').onclick = () => setTool('brush'); $('#sbEraser').onclick = () => s
 $('#sbColor').onclick = () => $('#nativeCol').click();
 $('#nativeCol').addEventListener('input', () => setTimeout(() => $('#sbColor').style.background = CH.color.value, 30));
 let panelsHidden = false;
-function layoutCols() { // panneaux masqués : la colonne Calques reste si elle est épinglée
-  const pin = document.body.classList.contains('pinLayers'), m = $('#main'), lc = $('#layersCol');
-  if (window.innerWidth <= 820 || !panelsHidden) { m.style.gridTemplateColumns = ''; $('#left').style.display = $('#right').style.display = lc.style.display = ''; }
-  else { $('#left').style.display = $('#right').style.display = 'none'; lc.style.display = pin ? '' : 'none'; m.style.gridTemplateColumns = getComputedStyle($('#tools')).width + ' minmax(0,1fr)' + (pin ? ' 220px' : ''); }
+
+/* ---- panneaux épinglables (Brushes à gauche, Réglages à droite) + sections repliables ---- */
+const PANELS = { left: { pin: !LOWPOWER, open: false }, right: { pin: !LOWPOWER, open: false } };
+try { const sv = JSON.parse(localStorage.getItem('pm_panels') || 'null'); if (sv) { PANELS.left.pin = !!sv.l; PANELS.right.pin = !!sv.r; } } catch (_) {}
+function savePanels() { try { localStorage.setItem('pm_panels', JSON.stringify({ l: PANELS.left.pin, r: PANELS.right.pin })); } catch (_) {} }
+function colW() {
+  const t = parseFloat(getComputedStyle($('#tools')).width) || 46, narrow = innerWidth <= 1100;
+  return { t, l: narrow ? 206 : LOWPOWER ? 240 : 236, ly: narrow ? 196 : LOWPOWER ? 220 : 214, r: narrow ? 244 : LOWPOWER ? 270 : 272 };
+}
+function updPanelUI() {
+  for (const [side, tb] of [['left', '#tBrushes'], ['right', '#tSettings']]) {
+    const P = PANELS[side], el2 = $('#' + side), drawer = el2.classList.contains('drawer');
+    const pin = $('#pin_' + side), cl = $('#close_' + side);
+    if (pin) pin.classList.toggle('on', P.pin); if (cl) cl.style.display = drawer ? '' : 'none';
+    $(tb).classList.toggle('vis', drawer); $(tb).classList.toggle('on', drawer && P.open);
+  }
+  $('#tPanSep').classList.toggle('vis', $('#left').classList.contains('drawer') || $('#right').classList.contains('drawer'));
+}
+function layoutCols() {
+  const m = $('#main'), lc = $('#layersCol'), L = $('#left'), R = $('#right'), lp = document.body.classList.contains('pinLayers');
+  document.documentElement.style.setProperty('--hdrB', Math.round($('header').getBoundingClientRect().bottom) + 'px');
+  if (window.innerWidth <= 820) {
+    m.style.gridTemplateColumns = ''; for (const e of [L, R, lc]) e.style.display = '';
+    L.classList.remove('drawer', 'open'); R.classList.remove('drawer', 'open');
+  } else {
+    const w = colW(), cols = [w.t + 'px'];
+    document.documentElement.style.setProperty('--toolsW', w.t + 'px');
+    const lDock = PANELS.left.pin && !panelsHidden, rDock = PANELS.right.pin && !panelsHidden, lyOn = !panelsHidden || lp;
+    L.classList.toggle('drawer', !lDock); R.classList.toggle('drawer', !rDock);
+    L.classList.toggle('open', !lDock && PANELS.left.open); R.classList.toggle('open', !rDock && PANELS.right.open);
+    L.style.display = R.style.display = ''; lc.style.display = lyOn ? '' : 'none';
+    if (lDock) cols.push(w.l + 'px'); cols.push('minmax(0,1fr)'); if (lyOn) cols.push(w.ly + 'px'); if (rDock) cols.push(w.r + 'px');
+    m.style.gridTemplateColumns = cols.join(' ');
+    document.documentElement.style.setProperty('--lyW', (lyOn ? w.ly : 0) + 'px'); // le tiroir Réglages s'ouvre à gauche des calques
+  }
+  updPanelUI();
   requestAnimationFrame(() => { resize3D(); need2D = true; });
+}
+function setPanelPin(side, on) { PANELS[side].pin = on; PANELS[side].open = !on; savePanels(); layoutCols(); }
+function togglePanelOpen(side, on = !PANELS[side].open) {
+  PANELS[side].open = on; if (on) { const o = side === 'left' ? 'right' : 'left'; if (!PANELS[o].pin && innerWidth < 1300) PANELS[o].open = false; }
+  layoutCols();
+}
+function initPanels() {
+  const mk = (side, title) => {
+    const pin = el('button', { class: 'ghost pbtn', id: 'pin_' + side, title: 'Épingler : garder ce panneau en colonne (sinon il s\'ouvre en tiroir depuis la barre d\'outils)' }, '📌');
+    pin.onclick = e => { e.stopPropagation(); setPanelPin(side, !PANELS[side].pin); };
+    const cl = el('button', { class: 'ghost pbtn', id: 'close_' + side, title: 'Fermer' }, '×');
+    cl.onclick = e => { e.stopPropagation(); togglePanelOpen(side, false); };
+    return [pin, cl];
+  };
+  $('#secBL h3').append(...mk('left'));
+  $('#right').prepend(el('div', { class: 'phead' }, 'Réglages', el('span', { class: 'grow' }), ...mk('right')));
+  $('#tBrushes').onclick = () => togglePanelOpen('left');
+  $('#tSettings').onclick = () => togglePanelOpen('right');
+  // un tiroir ouvert se referme quand on se remet à peindre
+  for (const c of [c2d, c3d]) c.addEventListener('pointerdown', () => { let ch = false; for (const sd of ['left', 'right']) if (!PANELS[sd].pin && PANELS[sd].open) { PANELS[sd].open = false; ch = true; } if (ch) layoutCols(); }, true);
+  // sections repliables du panneau Réglages
+  let folded = null; try { folded = JSON.parse(localStorage.getItem('pm_folded') || 'null'); } catch (_) {}
+  if (!folded) folded = LOWPOWER ? ['Tiling', 'Aperçu 3D'] : [];
+  for (const sec of document.querySelectorAll('#right > .sec')) {
+    const h = sec.querySelector(':scope > h3'); if (!h) continue;
+    const key = (h.firstChild && h.firstChild.textContent || h.textContent).trim();
+    sec.classList.add('foldable'); if (folded.includes(key)) sec.classList.add('folded');
+    h.addEventListener('click', e => {
+      if (e.target.closest('button,input,select,label,a')) return;
+      sec.classList.toggle('folded');
+      const i = folded.indexOf(key); if (sec.classList.contains('folded')) { if (i < 0) folded.push(key); } else if (i >= 0) folded.splice(i, 1);
+      try { localStorage.setItem('pm_folded', JSON.stringify(folded)); } catch (_) {}
+    });
+  }
+  // iPad : la barre du haut ne garde que l'essentiel, le reste va dans « ☰ Fichier »
+  if (LOWPOWER) {
+    document.body.classList.add('touchUI');
+    const menu = el('div', { id: 'hdrMenu' }), btn = el('button', { id: 'bMenu', title: 'Fichier, import, conversions' }, '☰ Fichier');
+    $('.brand').after(btn);
+    for (const id of ['bNew', 'projSel', 'bOpen', 'bSave', 'bAuto', '-', 'bImport', 'bResize', 'bToGray', 'bToNormal']) menu.append(id === '-' ? el('div', { class: 'sep' }) : $('#' + id));
+    document.body.append(menu);
+    const hdr = $('header'); for (const sp of [...hdr.querySelectorAll(':scope > .sep')]) { if (sp.previousElementSibling === btn || sp.nextElementSibling === $('#bExport')) sp.remove(); }
+    btn.onclick = e => { e.stopPropagation(); menu.classList.toggle('open'); };
+    menu.addEventListener('click', e => { if (e.target.closest('button')) menu.classList.remove('open'); });
+    $('#projSel').addEventListener('change', () => menu.classList.remove('open'));
+    window.addEventListener('pointerdown', e => { if (!e.target.closest('#hdrMenu,#bMenu')) menu.classList.remove('open'); }, true);
+  }
+  window.addEventListener('resize', () => layoutCols());
+  layoutCols();
 }
 function togglePanels() {
   if (window.innerWidth <= 820) { document.body.classList.toggle('showpanels'); return; }
@@ -4045,6 +4190,7 @@ createDoc(2048, 2048, 'texture');
 buildTip(); syncBrushUI();
 renderChannels(); pickerFromHex(CH.color.value); updatePickerUI();
 setMesh('plane'); setPaint3D(false);
+initPanels();
 { const d = cam.position.distanceTo(controls.target); cam.position.set(0.35, 0.3, 1).normalize().multiplyScalar(d); controls.update(); need3D = true; } // plan vu presque de face
 setLayout('23');
 updateStatus();
