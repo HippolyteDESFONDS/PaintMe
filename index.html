@@ -240,6 +240,12 @@ footer b{color:var(--text);font-weight:600}
 @media (pointer:coarse){ #qp{width:292px} .qpWheel{width:222px;height:222px} .qpTrack{height:22px;border-radius:11px} .qpThumb{width:14px;height:28px;margin:-14px 0 0 -7px} .qpRow{margin-top:11px} .qpHead button{width:30px;height:30px} }
 #stVer{opacity:.7}
 #updBar{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--acc);border-radius:10px;padding:8px 10px 8px 14px;box-shadow:0 10px 30px rgba(0,0,0,.5);font-size:13px}
+#udBar{position:absolute;left:8px;bottom:34px;display:flex;gap:6px;z-index:3;pointer-events:auto;background:rgba(20,21,25,.82);border:1px solid var(--line);border-radius:10px;padding:6px;max-width:calc(100% - 16px);overflow-x:auto}
+.udT{display:flex;flex-direction:column;align-items:center;gap:3px;padding:3px;border-radius:7px;background:none;border:1px solid transparent;flex:none}
+.view .udT canvas{position:static;inset:auto;width:52px;height:52px;border-radius:4px;display:block}
+.udT span{font-size:10.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.udT.on{border-color:var(--acc);background:rgba(255,138,61,.12)}.udT.on span{color:var(--acc);font-weight:700}
+@media (pointer:coarse){.view .udT canvas{width:62px;height:62px}}
 </style>
 <script type="importmap">
 {"imports":{
@@ -417,11 +423,13 @@ body.simple.pinLayers #secLayers .note{display:none}
             <button data-v="lit" title="Toutes les maps combinées et éclairées, comme la 3D">Rendu final</button>
           </div>
           <button id="bTiled" class="on" title="Afficher la texture répétée pour voir les raccords (T)">Tuiles</button>
+          <button id="bUV" title="Afficher les UV du modèle 3D en filigrane (U)">UV</button>
           <button id="bFit" title="Recadrer (F)">Recadrer</button>
           <span class="tag" id="zoomTag">100%</span>
           <span class="tsbar" id="tsBarCut"><span class="tag">Grille</span><select id="tsSnap2" title="Aimantation des lignes de découpe"></select><button id="tsOk" class="primary" title="Valider la découpe et passer au choix de zone (Entrée)">✓ Valider</button></span>
           <span class="tsbar" id="tsBarZone"><button id="tsFree2" title="Peindre à nouveau sur toute la texture (Échap)">Libérer la zone</button></span>
         </div>
+        <div id="udBar" style="display:none"></div>
         <div class="hint">Molette : zoom · Espace/clic milieu/clic droit : déplacer · Alt : pipette</div>
       </div>
       <div id="split" title="Glisser pour redimensionner"></div>
@@ -439,6 +447,7 @@ body.simple.pinLayers #secLayers .note{display:none}
           </select>
           <select id="view3Sel" title="Canal affiché en 3D (V)"><option value="final">Rendu final</option><option value="follow">Comme la 2D</option><option value="color">Base Color</option><option value="rough">Roughness</option><option value="metal">Metallic</option><option value="height">Height</option><option value="emit">Emissive</option><option value="alpha">Opacity / masque</option><option value="normal">Normal (peinte)</option><option value="white">Normales — matériau blanc</option><option value="colnorm">Base Color en normal map — blanc</option></select>
           <button id="bModel" title="Charger un modèle .glb / .gltf / .obj / .fbx">Charger modèle…</button>
+          <button id="bUdim" title="UDIM : une texture par tuile UV (1001, 1002…) — Page↑ / Page↓ pour changer de tuile">UDIM</button>
           <button id="bPaint3D" title="Peindre directement sur l'objet 3D (P). Clic droit = tourner">Peindre en 3D</button>
           <button id="bRotate" title="Rotation automatique">Rotation</button>
           <span class="rotGrp" title="Tourner l'objet de 90° autour d'un axe (pas la caméra)" style="display:inline-flex;gap:2px;align-items:center">
@@ -540,6 +549,7 @@ body.simple.pinLayers #secLayers .note{display:none}
 <input type="file" id="fileAny" hidden>
 
 <script type="module">
+var UD /* UDIM, voir plus bas */ = { on: false, active: 1001, tiles: new Map(), order: [], mats: new Map(), matVer: 0, busy: null, thumbs: new Map() };
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -865,6 +875,7 @@ async function loadLayers(d) {
 }
 
 function createDoc(w, h, name, bgHex) {
+  if (UD.on || UD.tiles.size) udReset();
   S.W = w; S.H = h; if (name) S.name = name;
   if (bgHex) CH.color.def = bgHex;
   for (const id of ORDER) {
@@ -1866,7 +1877,7 @@ function endStroke() {
   const label = stroke.nm ? 'Normales' : stroke.wet ? 'Mélange' : { brush: 'Pinceau', eraser: 'Gomme', smudge: 'Estompe', blur: 'Flou' }[stroke.tool];
   endEdit(stroke.ed, label);
   for (const ch of stroke.chs) ch.carry = null;
-  stroke = null; texForce = true; need2D = true; need3D = true;
+  stroke = null; texForce = true; need2D = true; need3D = true; udThumbSoon();
 }
 function cancelStroke() {
   if (!stroke) return;
@@ -1971,7 +1982,8 @@ function draw2D() {
     if ((i1 - i0 + 1) * (j1 - j0 + 1) > 400) { i0 = j0 = -2; i1 = j1 = 2; }
   }
   if (lit) {
-    const key = [cw, chh, ox, oy, tw, th, i0, i1, j0, j1, L2.mode, S.viewCh, V.zoom >= 2].join();
+    if (UVW.on && uvBuild()) L2.dirty = true; // modèle changé : nouvelles UV
+    const key = [cw, chh, ox, oy, tw, th, i0, i1, j0, j1, L2.mode, S.viewCh, V.zoom >= 2, UVW.on, UD.on && UD.active].join();
     if (key !== L2.key || L2.dirty) { lit2DRender(cw, chh, ox, oy, tw, th, i0, i1, j0, j1); L2.key = key; L2.dirty = false; }
   } else {
   // drop shadow for the main tile
@@ -1986,6 +1998,7 @@ function draw2D() {
   g.setLineDash(S.tiled ? [6 * dpr, 5 * dpr] : []);
   g.strokeRect(Math.round(ox) + .5, Math.round(oy) + .5, Math.round(tw) - 1, Math.round(th) - 1);
   g.setLineDash([]);
+  if (!lit) uvCanvas(g, tw, th, ox, oy, dpr);
   drawTrimGuides(g, ox, oy, tw, th, i0, i1, j0, j1, dpr);
   drawZones(g, ox, oy, tw, th, i0, i1, j0, j1, dpr);
   // pixel grid when very zoomed
@@ -2419,6 +2432,7 @@ function lit2DRender(cw, chh, ox, oy, tw, th, i0, i1, j0, j1) {
   const a = S3.lightAngle * Math.PI / 180; L2.light.position.set(Math.cos(a), Math.sin(a), 1.15); L2.light.intensity = S3.light;
   const rep = ORDER.map(id => CH[id].tex ? [CH[id].tex.repeat.x, CH[id].tex.repeat.y] : null);
   ORDER.forEach(id => CH[id].tex && CH[id].tex.repeat.set(1, 1)); // 1:1 en 2D, même si la 3D répète la texture
+  uvGL(tw, th, ox, oy);
   r.render(L2.scene, cam);
   ORDER.forEach((id, k) => rep[k] && CH[id].tex.repeat.set(rep[k][0], rep[k][1]));
 }
@@ -2435,6 +2449,292 @@ function colorNormalTex3() {
   }
   if (CH.color.tex) cnTex3.repeat.copy(CH.color.tex.repeat);
   return cnTex3;
+}
+/* ---- UV du modèle en filigrane dans la vue 2D (touche U) ---- */
+const UVW = { on: false, sig: '', segs: null, path: null, len: 0 };
+// maillage très dense vu de loin : les traits s'estompent pour ne pas recouvrir la texture
+function uvFade(th) { const cover = UVW.len / Math.max(1, th); return cover > 0.12 ? Math.max(0.15, 0.12 / cover) : 1; }
+try { UVW.on = localStorage.getItem('pm_uv') === '1'; } catch (_) {}
+function uvSig() { let s = ''; if (current) current.traverse(o => { if (o.isMesh && !o.userData.noPaint && o.geometry) s += o.geometry.uuid + (o.geometry.attributes.uv ? o.geometry.attributes.uv.version : 'x') + ';'; }); return s; }
+function uvBuild() {
+  const sig = uvSig(); if (sig === UVW.sig && UVW.segs) return false;
+  UVW.sig = sig;
+  let len = 0;
+  const out = [], q = v => Math.round(v * 1e5), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+  if (current) current.traverse(o => {
+    if (!o.isMesh || o.userData.noPaint || !o.geometry || !o.geometry.attributes.uv) return;
+    const g = o.geometry, uv = g.attributes.uv, pos = g.attributes.position, idx = g.index;
+    const nTri = ((idx ? idx.count : pos.count) / 3) | 0, vi = k => idx ? idx.getX(k) : k;
+    const E = new Map(), N = new Float32Array(nTri * 3);
+    for (let t = 0; t < nTri; t++) {
+      const I = [vi(t * 3), vi(t * 3 + 1), vi(t * 3 + 2)];
+      a.fromBufferAttribute(pos, I[0]); b.fromBufferAttribute(pos, I[1]); c.fromBufferAttribute(pos, I[2]);
+      e1.subVectors(b, a); e2.subVectors(c, a); e1.cross(e2).normalize(); N[t * 3] = e1.x; N[t * 3 + 1] = e1.y; N[t * 3 + 2] = e1.z;
+      const P = I.map(i => [uv.getX(i), uv.getY(i)]);
+      const L = [0, 1, 2].map(k => Math.hypot(P[(k + 1) % 3][0] - P[k][0], P[(k + 1) % 3][1] - P[k][1])), lmax = Math.max(L[0], L[1], L[2]);
+      for (let k = 0; k < 3; k++) {
+        const p = P[k], r = P[(k + 1) % 3], ka = q(p[0]) + ',' + q(p[1]), kb = q(r[0]) + ',' + q(r[1]), key = ka < kb ? ka + '|' + kb : kb + '|' + ka;
+        let e = E.get(key); if (!e) { e = { p, r, t: [], longest: true }; E.set(key, e); }
+        e.t.push(t); if (L[k] < lmax - 1e-9) e.longest = false;
+      }
+    }
+    for (const e of E.values()) {
+      if (e.t.length >= 2 && e.longest) { // diagonale d'un quad triangulé (même si plusieurs faces se superposent en UV) : cachée, comme dans un éditeur d'UV
+        const flat = (i, j) => N[i * 3] * N[j * 3] + N[i * 3 + 1] * N[j * 3 + 1] + N[i * 3 + 2] * N[j * 3 + 2] > 0.999;
+        if (e.t.every(i => e.t.some(j => j !== i && flat(i, j)))) continue;
+      }
+      out.push(e.p[0], e.p[1], e.r[0], e.r[1]); len += Math.hypot(e.r[0] - e.p[0], e.r[1] - e.p[1]);
+    }
+  });
+  UVW.segs = new Float32Array(out); UVW.len = len;
+  const path = new Path2D(); for (let i = 0; i < out.length; i += 4) { path.moveTo(out[i], 1 - out[i + 1]); path.lineTo(out[i + 2], 1 - out[i + 3]); }
+  UVW.path = path;
+  if (!out.length && UVW.on) toast('Ce modèle n\'a pas d\'UV à afficher', 1600);
+  return true;
+}
+// vue 2D sur carte graphique : deux traits d'un pixel, un sombre décalé et un clair, lisibles sur fond clair comme foncé
+function uvGL(tw, th, ox, oy) {
+  if (!UVW.on) { if (L2.uvL) L2.uvL.forEach(l => l.visible = false); return; }
+  uvBuild();
+  if (!L2.uvL || L2.uvL[0].userData.src !== UVW.segs) {
+    if (L2.uvL) { L2.uvL.forEach(l => L2.scene.remove(l)); L2.uvL[0].geometry.dispose(); }
+    const s = UVW.segs, P = new Float32Array(s.length / 2 * 3);
+    for (let i = 0, j = 0; i < s.length; i += 2, j += 3) { P[j] = s[i]; P[j + 1] = s[i + 1]; }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
+    L2.uvL = [[0x000000, 0.34, 10], [0xffffff, 0.38, 11]].map(([col, op, ro]) => {
+      const l = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: op, depthTest: false, depthWrite: false, toneMapped: false }));
+      l.frustumCulled = false; l.matrixAutoUpdate = false; l.renderOrder = ro; l.userData.src = s; L2.scene.add(l); return l;
+    });
+  }
+  const fa = uvFade(th);
+  const [tu, tv] = UD.on ? udUV(UD.active) : [0, 0];
+  L2.uvL.forEach((l, k) => { l.visible = true; l.material.opacity = (k ? 0.38 : 0.34) * fa; l.matrix.makeScale(tw, th, 1).setPosition(ox - tu * tw + (k ? 0 : 1), -(oy + th) - tv * th - (k ? 0 : 1), 1); l.matrixWorldNeedsUpdate = true; });
+}
+// vue 2D de secours (canvas)
+function uvCanvas(g, tw, th, ox, oy, dpr) {
+  if (!UVW.on) return; uvBuild(); if (!UVW.path) return;
+  const fa = uvFade(th);
+  g.save(); g.lineWidth = 1 / tw;
+  const [tu, tv] = UD.on ? udUV(UD.active) : [0, 0]; ox -= tu * tw; oy += tv * th;
+  g.setTransform(tw, 0, 0, th, ox + 1, oy + 1); g.strokeStyle = `rgba(0,0,0,${0.34 * fa})`; g.stroke(UVW.path);
+  g.setTransform(tw, 0, 0, th, ox, oy); g.strokeStyle = `rgba(255,255,255,${0.38 * fa})`; g.stroke(UVW.path);
+  g.restore();
+}
+function setUV(on) {
+  UVW.on = on; $('#bUV').classList.toggle('on', on);
+  if (on && S3.mesh === 'plane' && !(typeof TRIM !== 'undefined' && TRIM.on))
+    toast('L\'aperçu 3D est un plan : ses UV, c\'est juste le carré de la texture. Choisis une autre forme ou « Charger modèle… » dans le panneau 3D pour voir de vraies UV.', 5000);
+  try { localStorage.setItem('pm_uv', on ? '1' : '0'); } catch (_) {}
+  L2.dirty = true; need2D = true;
+}
+/* =========================================================================
+   UDIM : plusieurs tuiles de texture (1001, 1002…) pour un même modèle.
+   Une seule tuile est éditable (pleine résolution) ; les autres gardent un aperçu
+   réduit pour la 3D et les vignettes. Au-delà de quelques tuiles (tout de suite sur
+   iPad), les tuiles inactives sont rangées en PNG pour libérer la mémoire.
+   ========================================================================= */
+const UD_PREV = () => LOWPOWER ? 512 : 1024, UD_HOT = () => LOWPOWER ? 0 : 3;
+function udId(u, v) { return 1001 + clamp(Math.floor(u), 0, 9) + 10 * Math.max(0, Math.floor(v)); }
+function udUV(id) { const k = id - 1001; return [k % 10, Math.floor(k / 10)]; }
+function udTriTiles(g, fn) { // tuile de chaque triangle (centre du triangle en UV)
+  const uv = g.attributes.uv, idx = g.index, n = ((idx ? idx.count : uv.count) / 3) | 0;
+  for (let t = 0; t < n; t++) {
+    let su = 0, sv = 0; for (let k = 0; k < 3; k++) { const i = idx ? idx.getX(t * 3 + k) : t * 3 + k; su += uv.getX(i); sv += uv.getY(i); }
+    fn(t, udId(su / 3, sv / 3));
+  }
+}
+function udScan() {
+  const set = new Set();
+  if (current) current.traverse(o => { if (o.isMesh && !o.userData.noPaint && o.geometry && o.geometry.attributes.uv) udTriTiles(o.geometry, (t, id) => set.add(id)); });
+  return [...set].sort((a, b) => a - b);
+}
+function udGroup(o) { // regroupe les triangles par tuile : un matériau par tuile
+  const g = o.geometry; if (g.userData.udTiles) return g.userData.udTiles;
+  const by = new Map(), idx = g.index; udTriTiles(g, (t, id) => { let l = by.get(id); if (!l) by.set(id, l = []); l.push(t); });
+  const ids = [...by.keys()].sort((a, b) => a - b), n = ids.reduce((s, id) => s + by.get(id).length, 0) * 3;
+  const arr = new (g.attributes.position.count > 65535 ? Uint32Array : Uint16Array)(n); let p = 0;
+  g.clearGroups();
+  ids.forEach((id, mi) => { const s = p; for (const t of by.get(id)) for (let k = 0; k < 3; k++) arr[p++] = idx ? idx.getX(t * 3 + k) : t * 3 + k; g.addGroup(s, p - s, mi); });
+  g.setIndex(new THREE.BufferAttribute(arr, 1));
+  g.userData.udTiles = ids; return ids;
+}
+function udChanEmpty(id) { return !LAYERS.some(L => L.ch[id].canvas); }
+function udFlatPrev() { const out = {}; for (const id of ORDER) { const c = mkCanvas(4, 4), x = c.getContext('2d'); x.fillStyle = valCss(CH[id], CH[id].def); x.fillRect(0, 0, 4, 4); out[id] = c; } return out; }
+function udMakePrev() { // aperçu réduit de la tuile active, pour la 3D et les vignettes
+  const P = Math.min(UD_PREV(), S.W), Q = Math.max(1, Math.round(P * S.H / S.W)), out = {}, flat = udFlatPrev();
+  for (const id of ORDER) {
+    if (udChanEmpty(id)) { out[id] = flat[id]; continue; }
+    const c = mkCanvas(P, Q), x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(CH[id].canvas, 0, 0, P, Q); out[id] = c;
+  }
+  return out;
+}
+function udTexFor(t) {
+  t.tex = t.tex || {};
+  const mk = (c, cs) => { const x = new THREE.CanvasTexture(c); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.colorSpace = cs; x.anisotropy = 4; return x; };
+  for (const id of ORDER) { if (t.tex[id]) t.tex[id].dispose(); t.tex[id] = mk(t.prev[id], CH[id].type === 'rgb' && id !== 'normal' ? THREE.SRGBColorSpace : THREE.NoColorSpace); }
+  if (t.tex.cn) t.tex.cn.dispose(); t.tex.cn = mk(t.prev.color, THREE.NoColorSpace);
+}
+function udTile(id) {
+  let t = UD.tiles.get(id);
+  if (!t) { t = { id, state: 'new', prev: udFlatPrev(), tex: null, hot: null, cold: null, lru: 0 }; udTexFor(t); UD.tiles.set(id, t); if (!UD.order.includes(id)) { UD.order.push(id); UD.order.sort((a, b) => a - b); } setTimeout(udThumbs, 0); }
+  return t;
+}
+function udMatFor(id, base) {
+  if (id === UD.active) return base;
+  const t = udTile(id), key = id + ':' + base.uuid;
+  let m = UD.mats.get(key); if (m && m.userData.ver === UD.matVer && m.userData.tex === t.tex) return m;
+  if (m) m.dispose();
+  m = base.clone(); m.onBeforeCompile = base.onBeforeCompile; m.userData.ver = UD.matVer; m.userData.tex = t.tex;
+  const T = t.tex;
+  if (base === litMat) Object.assign(m, { map: T.color, roughnessMap: T.rough, metalnessMap: T.metal, bumpMap: base.bumpMap ? T.height : null, normalMap: T.normal, emissiveMap: T.emit, alphaMap: base.alphaMap ? T.alpha : null });
+  else if (base === unlitMat) m.map = T.color;
+  else if (base === viewMat) { m.uniforms.map.value = T[view3Ch()] || T.color; m.uniforms.rep.value.set(1, 1); }
+  else if (base === mat3White) Object.assign(m, { normalMap: T.normal, bumpMap: base.bumpMap ? T.height : null });
+  else if (base === mat3CN) m.normalMap = T.cn;
+  UD.mats.set(key, m); return m;
+}
+// tuile active → mise de côté (en mémoire, ou en PNG si la mémoire est comptée)
+function udStash() {
+  const t = udTile(UD.active);
+  t.prev = udMakePrev(); udTexFor(t);
+  t.hot = { ch: Object.fromEntries(ORDER.map(id => [id, { canvas: CH[id].canvas, ctx: CH[id].ctx }])), layers: LAYERS.slice(), activeLayer, layerSeq, undo: undoStack.slice(), redo: redoStack.slice(), undoBytes };
+  t.state = 'hot'; t.lru = performance.now();
+}
+async function udLoad(t) {
+  if (t.state === 'hot') {
+    for (const id of ORDER) { const s = t.hot.ch[id]; CH[id].canvas = s.canvas; CH[id].ctx = s.ctx; CH[id].snap = null; }
+    LAYERS.length = 0; LAYERS.push(...t.hot.layers); activeLayer = t.hot.activeLayer; layerSeq = t.hot.layerSeq;
+    undoStack.length = 0; undoStack.push(...t.hot.undo); redoStack.length = 0; redoStack.push(...t.hot.redo); undoBytes = t.hot.undoBytes;
+    t.hot = null;
+  } else {
+    for (const id of ORDER) { const ch = CH[id]; ch.canvas = mkCanvas(S.W, S.H); ch.ctx = ch.canvas.getContext('2d'); ch.ctx.imageSmoothingQuality = 'high'; ch.ctx.fillStyle = valCss(ch, ch.def); ch.ctx.fillRect(0, 0, S.W, S.H); ch.flat = true; ch.snap = null; }
+    undoStack.length = 0; redoStack.length = 0; undoBytes = 0;
+    if (t.state === 'cold') { await udLayersFromCold(t.cold); t.cold = null; } else initLayers();
+  }
+  t.state = 'active';
+}
+async function udLayersFromCold(d) {
+  LAYERS.length = 0;
+  const draw = async (ctx, blob) => { const bm = await createImageBitmap(blob); ctx.clearRect(0, 0, S.W, S.H); ctx.drawImage(bm, 0, 0, S.W, S.H); if (bm.close) bm.close(); };
+  for (const s of d.list) {
+    const L = mkLayer(s.name, !!s.base); L.visible = s.visible !== false; L.opacity = s.opacity ?? 1; L.clip = !!s.clip; L.blend = s.blend || 'source-over';
+    for (const id in s.ch) { if (!L.ch[id] || !s.ch[id]) continue; await draw(ensureLC(L.ch[id]).ctx, s.ch[id]); }
+    if (s.mask) { addMask(L); L.editMask = false; L.maskOn = s.maskOn !== false; await draw(L.mask.ctx, s.mask); }
+    LAYERS.push(L);
+  }
+  if (!LAYERS.length) { initLayers(); return; }
+  LAYERS[0].base = true; LAYERS[0].clip = false;
+  activeLayer = clamp(d.active ?? 0, 0, LAYERS.length - 1); layerSeq = d.layerSeq || LAYERS.length;
+  compAll();
+}
+const udFree = c => { if (c && c.width) { c.width = 0; c.height = 0; } };
+async function udLayersBlobs(layers) {
+  const list = [];
+  for (const L of layers) {
+    const ch = {}; for (const id of ORDER) if (L.ch[id].canvas) ch[id] = await canvasToBlob(L.ch[id].canvas);
+    list.push({ name: L.name, base: L.base, visible: L.visible, opacity: L.opacity, blend: L.blend, clip: L.clip, maskOn: L.maskOn, mask: L.mask ? await canvasToBlob(L.mask.canvas) : null, ch });
+  }
+  return list;
+}
+async function udColdify(t) { // tuile en mémoire → PNG compressés, et on libère les canvases
+  const h = t.hot; if (!h || t.state !== 'hot') return;
+  t.cold = { active: h.activeLayer, layerSeq: h.layerSeq, list: await udLayersBlobs(h.layers) };
+  for (const L of h.layers) { for (const id of ORDER) { udFree(L.ch[id].canvas); udFree(L.ch[id].snap); L.ch[id].canvas = L.ch[id].snap = null; } if (L.mask) { udFree(L.mask.canvas); udFree(L.mask.snap); } }
+  for (const id of ORDER) udFree(h.ch[id].canvas);
+  for (const s of [...h.undo, ...h.redo]) for (const it of s.items) { udFree(it.before); udFree(it.after); }
+  t.hot = null; t.state = 'cold';
+}
+async function udSwitch(id, silent) {
+  if (!UD.on || id === UD.active || stroke) return;
+  if (UD.busy) await UD.busy;
+  if (id === UD.active) return;
+  const t = udTile(id);
+  if (!silent) { toast(`Tuile ${id}…`, 4000); await nextFrame(); }
+  udStash(); UD.active = id;
+  await udLoad(t);
+  rebuildTextures(); renderLayers(); refreshUndoBtns(); renderChannels(); updateStatus();
+  texForce = true; need2D = true; need3D = true; L2.dirty = true; CH_VER++; dirtyDoc = autoDirty = true;
+  udThumbs();
+  const hot = [...UD.tiles.values()].filter(x => x.state === 'hot').sort((a, b) => a.lru - b.lru);
+  if (hot.length > UD_HOT()) UD.busy = (async () => { for (const x of hot.slice(0, hot.length - UD_HOT())) await udColdify(x); })().finally(() => { UD.busy = null; });
+  if (!silent) toast(`Tuile ${id}`, 900);
+}
+function udReset() {
+  for (const t of UD.tiles.values()) { if (t.tex) for (const k in t.tex) t.tex[k].dispose(); if (t.hot) { t.state = 'hot'; t.hot.layers.forEach(L => ORDER.forEach(id => udFree(L.ch[id].canvas))); } }
+  for (const m of UD.mats.values()) m.dispose();
+  UD.on = false; UD.tiles.clear(); UD.mats.clear(); UD.order = []; UD.active = 1001;
+  if ($('#bUdim')) $('#bUdim').classList.toggle('on', false);
+  udThumbs();
+}
+function udEnable(on) {
+  if (on === UD.on) return;
+  if (on) {
+    if (typeof TRIM !== 'undefined' && TRIM.on) { toast('Le mode UDIM ne va pas avec le trim sheet 3D : désactive-le d\'abord'); return; }
+    const ids = udScan();
+    if (ids.length < 2) { toast(ids.length ? 'Ce modèle n\'utilise qu\'une tuile UV (1001) : pas besoin d\'UDIM' : 'Charge un modèle avec des UV pour utiliser l\'UDIM', 3000); return; }
+    UD.on = true; UD.tiles.clear(); UD.mats.clear(); UD.order = ids.slice();
+    UD.active = ids.includes(1001) ? 1001 : ids[0];
+    for (const id of ids) udTile(id);
+    UD.tiles.get(UD.active).state = 'active';
+    toast(`UDIM : ${ids.length} tuiles (${ids[0]} – ${ids.at(-1)}). Ta texture actuelle devient la tuile ${UD.active}.`, 3500);
+  } else {
+    if ([...UD.tiles.values()].some(t => t.id !== UD.active && t.state !== 'new') && !confirm(`Quitter l'UDIM : seule la tuile ${UD.active} sera gardée. Continuer ?`)) return;
+    udReset();
+  }
+  $('#bUdim').classList.toggle('on', UD.on);
+  applyRepeat(); applyMaterial(); udThumbs(); updateStatus();
+  L2.dirty = true; need2D = true; need3D = true;
+}
+// vignettes des tuiles dans la vue 2D
+function udThumbDraw(id) {
+  const c = UD.thumbs.get(id); if (!c) return;
+  const x = c.getContext('2d'), t = UD.tiles.get(id), ch = CH[S.viewCh];
+  const src = id === UD.active ? ch.canvas : t && t.prev && t.prev[S.viewCh];
+  x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'medium';
+  if (src) x.drawImage(src, 0, 0, c.width, c.height); else { x.fillStyle = valCss(ch, ch.def); x.fillRect(0, 0, c.width, c.height); }
+}
+function udThumbs() {
+  const bar = $('#udBar'); if (!bar) return;
+  if (!UD.on) { bar.style.display = 'none'; bar.innerHTML = ''; UD.thumbs.clear(); return; }
+  bar.style.display = ''; bar.innerHTML = ''; UD.thumbs.clear();
+  for (const id of UD.order) {
+    const t = UD.tiles.get(id), c = mkCanvas(64, 64); UD.thumbs.set(id, c); udThumbDraw(id);
+    bar.append(el('button', { class: 'udT' + (id === UD.active ? ' on' : ''), title: `Tuile ${id}` + (t && t.state === 'cold' ? ' (rangée en mémoire compressée)' : '') + ' — Page↑ / Page↓', onclick: () => udSwitch(id) }, c, el('span', {}, String(id))));
+  }
+}
+let udThumbT = 0;
+function udThumbSoon() { if (!UD.on) return; clearTimeout(udThumbT); udThumbT = setTimeout(() => udThumbDraw(UD.active), 400); }
+function udStep(d) { if (!UD.on) return; const i = UD.order.indexOf(UD.active), j = clamp(i + d, 0, UD.order.length - 1); if (j !== i) udSwitch(UD.order[j]); }
+// projet : les autres tuiles sont enregistrées avec leur aperçu
+async function udSave() {
+  if (!UD.on) return null;
+  const png = async c => blobToDataURL(await canvasToBlob(c)), url = b => b ? blobToDataURL(b) : null, tiles = [];
+  for (const id of UD.order) {
+    if (id === UD.active) continue;
+    const t = UD.tiles.get(id); if (!t || t.state === 'new') { tiles.push({ id }); continue; }
+    let list, active, seq;
+    if (t.state === 'hot') { list = await udLayersBlobs(t.hot.layers); active = t.hot.activeLayer; seq = t.hot.layerSeq; } else { list = t.cold.list; active = t.cold.active; seq = t.cold.layerSeq; }
+    const L = []; for (const s of list) { const ch = {}; for (const k in s.ch) ch[k] = await url(s.ch[k]); L.push({ ...s, mask: await url(s.mask), ch }); }
+    const prev = {}; for (const k of ORDER) prev[k] = await png(t.prev[k]);
+    tiles.push({ id, layers: { active, layerSeq: seq, list: L }, prev });
+  }
+  return { active: UD.active, order: UD.order, tiles };
+}
+async function udOpen(d) {
+  if (!d) return;
+  const blob = async u => u ? (await fetch(u)).blob() : null;
+  UD.on = true; UD.tiles.clear(); UD.mats.clear(); UD.order = d.order.slice().sort((a, b) => a - b); UD.active = d.active;
+  for (const id of UD.order) udTile(id);
+  UD.tiles.get(UD.active).state = 'active';
+  for (const e of d.tiles || []) {
+    if (!e.layers) continue;
+    const t = udTile(e.id), list = [];
+    for (const s of e.layers.list) { const ch = {}; for (const k in s.ch) ch[k] = await blob(s.ch[k]); list.push({ ...s, mask: await blob(s.mask), ch }); }
+    t.cold = { active: e.layers.active, layerSeq: e.layers.layerSeq, list }; t.state = 'cold';
+    if (e.prev) { const pv = {}; for (const k of ORDER) { if (!e.prev[k]) continue; const im = await loadImage(e.prev[k]), c = mkCanvas(im.width, im.height); c.getContext('2d').drawImage(im, 0, 0); pv[k] = c; } t.prev = { ...udFlatPrev(), ...pv }; udTexFor(t); }
+  }
+  $('#bUdim').classList.toggle('on', true);
+  applyRepeat(); applyMaterial(); udThumbs(); updateStatus();
 }
 function setView2D(mode) {
   if (mode !== 'lit') mode = 'map'; // 2 vues : la map du canal, ou le rendu final
@@ -2473,7 +2773,7 @@ function rebuildTextures() {
   }
   applyRepeat(); applyMaterial();
 }
-function applyRepeat() { const on = typeof TRIM !== 'undefined' && TRIM.on; for (const id of ORDER) CH[id].tex && CH[id].tex.repeat.set(on ? 1 : S3.repeatX, on ? 1 : S3.repeatY); if (cnTex3) cnTex3.repeat.set(on ? 1 : S3.repeatX, on ? 1 : S3.repeatY); }
+function applyRepeat() { const on = (typeof TRIM !== 'undefined' && TRIM.on) || UD.on; for (const id of ORDER) CH[id].tex && CH[id].tex.repeat.set(on ? 1 : S3.repeatX, on ? 1 : S3.repeatY); if (cnTex3) cnTex3.repeat.set(on ? 1 : S3.repeatX, on ? 1 : S3.repeatY); }
 function applyMaterial() {
   litMat.map = CH.color.tex;
   litMat.roughnessMap = CH.rough.tex;
@@ -2495,7 +2795,8 @@ function applyMaterial() {
     if (mat3White.userData.k !== k) { mat3White.userData.k = k; mat3White.needsUpdate = true; }
   } else if (vc === 'colnorm') { colorNormalTex3(); mat3CN.envMapIntensity = S3.env; }
   if (vch) { viewMat.uniforms.map.value = vch.tex; viewMat.uniforms.isRgb.value = vch.type === 'rgb' && vc !== 'normal' ? 1 : 0; const tr = typeof TRIM !== 'undefined' && TRIM.on; viewMat.uniforms.rep.value.set(tr ? 1 : S3.repeatX, tr ? 1 : S3.repeatY); }
-  if (current) current.traverse(o => { if (o.isMesh && !o.userData.keepMat) o.material = clay || (vch ? viewMat : S3.unlit ? unlitMat : litMat); });
+  if (UD.on) UD.matVer++;
+  if (current) current.traverse(o => { if (o.isMesh && !o.userData.keepMat) { const base = clay || (vch ? viewMat : S3.unlit ? unlitMat : litMat); o.material = UD.on && !o.userData.noPaint && o.geometry && o.geometry.attributes.uv ? udGroup(o).map(id => udMatFor(id, base)) : base; } });
   if (typeof TB !== 'undefined') TB.uView.value = vch ? ORDER.indexOf(vc) + 1 : 0;
   applyMaterial.lastView = vc; need3D = true;
   if (L2.gl) { L2.dirty = true; need2D = true; }
@@ -2543,7 +2844,12 @@ async function loadModel(file) {
   toast('Chargement du modèle…');
   try {
     let obj;
-    if (name.endsWith('.glb') || name.endsWith('.gltf')) { const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'); obj = (await new GLTFLoader().loadAsync(url)).scene; }
+    if (name.endsWith('.glb') || name.endsWith('.gltf')) {
+      const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'); obj = (await new GLTFLoader().loadAsync(url)).scene;
+      // glTF compte le V depuis le haut de l'image : on le remet dans le sens de Blender / OBJ / FBX (sinon texture exportée à l'envers et tuiles UDIM mal placées)
+      const done = new Set();
+      obj.traverse(o => { const a = o.isMesh && o.geometry.attributes.uv; if (!a || done.has(a)) return; done.add(a); for (let i = 0; i < a.count; i++) a.setY(i, 1 - a.getY(i)); a.needsUpdate = true; });
+    }
     else if (name.endsWith('.obj')) { const { OBJLoader } = await import('three/addons/loaders/OBJLoader.js'); obj = await new OBJLoader().loadAsync(url); }
     else if (name.endsWith('.fbx')) { const { FBXLoader } = await import('three/addons/loaders/FBXLoader.js'); obj = await new FBXLoader().loadAsync(url); }
     else { toast('Format non supporté (glb, gltf, obj, fbx)'); return; }
@@ -2554,6 +2860,7 @@ async function loadModel(file) {
     const grp = new THREE.Group(); obj.position.sub(ctr); grp.add(obj); grp.scale.setScalar(s);
     customObj = grp; $('#meshSel').querySelector('[value=custom]').disabled = false;
     setMesh('custom');
+    if (!UD.on && udScan().length > 1) setTimeout(() => { const n = udScan(); if (confirm(`Ce modèle utilise ${n.length} tuiles UDIM (${n[0]} – ${n.at(-1)}). Activer le mode UDIM ?`)) udEnable(true); }, 300);
     toast(noUV ? 'Modèle chargé, mais certaines parties n\'ont pas d\'UV' : 'Modèle chargé : ' + file.name);
   } catch (err) { console.error(err); toast('Impossible de charger ce modèle'); }
 }
@@ -2634,7 +2941,7 @@ const CPUQ = [];
 function cpuQueueTick() {
   if (!CPUQ.length || stroke || performance.now() - lastInput < 300) return;
   const [it, k] = CPUQ.shift(), c = it[k];
-  if (c && !c._cpu) { const n = cropCPU(c, 0, 0, c.width, c.height); n._cpu = true; it[k] = n; }
+  if (c && c.width && !c._cpu) { const n = cropCPU(c, 0, 0, c.width, c.height); n._cpu = true; it[k] = n; }
 }
 function resize3D() {
   need3D = true;
@@ -2657,10 +2964,11 @@ function hit3D(e) {
   ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, cam);
   const h = ray.intersectObject(current, true).find(i => i.uv && !i.object.userData.noPaint);
-  hit3D.last = h || null;
+  hit3D.last = h || null; hit3D.tile = null;
   if (!h) return null;
   if (h.object.userData.blend) return trimBlendTex(h.uv.x, h.uv.y);
-  const tr = typeof TRIM !== 'undefined' && TRIM.on;
+  if (UD.on) { hit3D.tile = udId(h.uv.x, h.uv.y); if (hit3D.tile !== UD.active) return null; }
+  const tr = (typeof TRIM !== 'undefined' && TRIM.on) || UD.on;
   const u = h.uv.x * (tr ? 1 : S3.repeatX), v = h.uv.y * (tr ? 1 : S3.repeatY);
   return [mod(u, 1) * S.W, (1 - mod(v, 1)) * S.H];
 }
@@ -2670,7 +2978,7 @@ c3d.addEventListener('pointerdown', e => {
   if (e.button !== 0) return;
   if (((e.ctrlKey || e.metaKey) || (S3.paint3D && S.tool === 'zone')) && tsHasCuts()) { const tz = hit3D(e); if (tz) { zonePick(tz[0], tz[1]); return; } }
   if (!S3.paint3D) return;
-  const t = hit3D(e); if (!t) return;
+  const t = hit3D(e); if (!t) { if (UD.on && hit3D.tile && hit3D.tile !== UD.active) udSwitch(hit3D.tile); return; }
   c3d.setPointerCapture(e.pointerId);
   if (S.tool === 'picker' || e.altKey) { pickAt(t[0], t[1]); return; }
   startStroke(t[0], t[1], evPressure(e), { from3D: true });
@@ -3504,7 +3812,7 @@ function selectChannel(id, e) {
   if (CH[id].paint) setView(id); else renderChannels();
   updateStatus();
 }
-function setView(id) { S.viewCh = id; if (L2.on) setLit2D(false); need2D = true; renderChannels(); }
+function setView(id) { S.viewCh = id; if (L2.on) setLit2D(false); need2D = true; renderChannels(); if (UD.on) udThumbs(); }
 $('#viewSel').addEventListener('change', e => setView(e.target.value));
 
 /* X : inverse la valeur peinte des canaux cochés (gris : v -> 1 - v, couleur : négatif) */
@@ -3538,7 +3846,7 @@ function updateStatus() {
   $('#stDoc').innerHTML = `<b>${S.name}</b> · ${S.W} × ${S.H}`;
   const pts = paintTargets().map(c => c.name).join(' + ') || '—';
   const zz = typeof tsZone === 'function' ? tsZone() : null;
-  $('#stTool').innerHTML = `${names[S.tool]} → <b>${pts}</b>` + (zz ? ` · <b style="color:var(--acc)">zone ${zz.w}×${zz.h}</b>` : '');
+  $('#stTool').innerHTML = `${names[S.tool]} → <b>${pts}</b>` + (zz ? ` · <b style="color:var(--acc)">zone ${zz.w}×${zz.h}</b>` : '') + (UD.on ? ` · tuile <b>${UD.active}</b>` : '');
   const mb = Math.round(S.W * S.H * 4 * ORDER.length / 1048576);
   $('#stMem').textContent = `~${mb} Mo de canaux · ${undoStack.length} annulations`;
 }
@@ -3578,7 +3886,7 @@ function modal(title, body, buttons) {
 }
 function sizeSelect(val) { const s = el('select'); for (const n of SIZES) s.append(el('option', { value: n }, n + ' px')); s.value = val; return s; }
 /* ---- version : affichée en bas à droite ; en ligne, l'appli vérifie s'il y a plus récent sur le serveur ---- */
-const APP_BUILD = '2026-12-10 00:15';
+const APP_BUILD = '2026-12-10 01:35';
 $('#stVer').textContent = 'v ' + APP_BUILD;
 let updShown = false;
 async function checkUpdate() {
@@ -3660,6 +3968,7 @@ async function newFromImage(f) {
   renderChannels(); updateStatus(); toast(`Image chargée en ${S.W} × ${S.H}`);
 }
 function dlgResize() {
+  if (UD.on) { toast('En UDIM, toutes les tuiles ont la même résolution : quitte l\'UDIM pour la changer'); return; }
   const w = sizeSelect(S.W), h = sizeSelect(S.H);
   modal('Changer la résolution', el('div', {}, el('div', { class: 'fgrid' }, el('label', {}, 'Largeur'), w, el('label', {}, 'Hauteur'), h),
     el('p', { class: 'note' }, 'Le contenu est rééchantillonné. L\'historique d\'annulation est vidé.')), [
@@ -3673,7 +3982,7 @@ function dlgHelp() {
     ...k('B', 'Pinceau'), ...k('E', 'Gomme (revient à la valeur de fond)'), ...k('S', 'Estompe'), ...k('R', 'Flou'), ...k('I', 'Pipette (ou Alt maintenu)'),
     ...k('G', 'Remplir les canaux cochés'), ...k('[ ]', 'Taille du brush'), ...k('Maj+[ Maj+]', 'Dureté'), ...k('1 … 9 0', 'Opacité 10 … 90 %, 100 %'),
     ...k('Ctrl+Z', 'Annuler'), ...k('Ctrl+Y Ctrl+Maj+Z', 'Rétablir'), ...k('Espace', 'Déplacer la vue (maintenir)'), ...k('F', 'Recadrer'),
-    ...k('T', 'Vue tuilée on/off'), ...k('C', 'Canal suivant en 2D'), ...k('P', 'Peindre en 3D on/off'), ...k('Tab', 'Masquer les panneaux'), ...k('²', 'Mode épuré'),
+    ...k('T', 'Vue tuilée on/off'), ...k('U', 'UV du modèle en filigrane'), ...k('Page↑ Page↓', 'UDIM : tuile précédente / suivante'), ...k('C', 'Canal suivant en 2D'), ...k('P', 'Peindre en 3D on/off'), ...k('Tab', 'Masquer les panneaux'), ...k('²', 'Mode épuré'),
     ...k('Ctrl+S', 'Enregistrer le projet'), ...k('Ctrl+O', 'Ouvrir'), ...k('Ctrl+E', 'Exporter'), ...k('Ctrl+N', 'Nouveau'), ...k('Maj+Tab', 'Palette rapide sous la souris : roue, teinte / saturation / valeur, opacité, taille (iPad : appui long d\'un doigt)'),
     ...k('K', 'Découpe trim sheet (Maj+clic = coupe verticale)'), ...k('Entrée', 'Valider la découpe'),
     ...k('Ctrl+clic', 'Isoler la zone cliquée, avec n\'importe quel outil (2D ou 3D)'), ...k('Z', 'Maintenir + clic : isoler une zone puis revenir à l\'outil'), ...k('Échap', 'Libérer la zone')),
@@ -3746,7 +4055,7 @@ function dlgExport() {
     el('div', { class: 'fgrid' }, el('label', {}, 'Préfixe des fichiers'), name, el('label', {}, 'Normal map'), fmt, el('label', {}, 'Intensité normal'), ns),
     el('div', { style: 'display:grid;gap:5px' }, ...checks),
     el('label', { class: 'chk' }, zip, ' Tout regrouper dans un .zip'),
-    el('p', { class: 'note' }, `Fichiers PNG en ${S.W} × ${S.H}, nommés ${name.value}_BaseColor.png, ${name.value}_Normal.png…`));
+    el('p', { class: 'note' }, UD.on ? `UDIM : ${UD.order.length} tuiles, fichiers PNG en ${S.W} × ${S.H} nommés ${name.value}_BaseColor.1001.png, ${name.value}_BaseColor.1002.png… (comme Substance et Mari)` : `Fichiers PNG en ${S.W} × ${S.H}, nommés ${name.value}_BaseColor.png, ${name.value}_Normal.png…`));
   modal('Exporter les textures', body, [
     { label: 'Annuler' },
     { label: 'Exporter', primary: true, fn: () => { S.name = name.value.trim() || S.name; updateStatus(); doExport(); } },
@@ -3756,7 +4065,11 @@ async function doExport() {
   const sel = EXPORTS.filter(e => exportPrefs.sel[e.key]); if (!sel.length) { toast('Rien à exporter'); return; }
   toast('Export en cours…', 10000); await nextFrame();
   const files = [];
-  for (const e of sel) { files.push({ name: `${S.name}_${FILE_SUFFIX[e.key]}.png`, blob: await e.make(exportPrefs) }); await nextFrame(); }
+  if (UD.on) {
+    const back = UD.active;
+    for (const id of UD.order) { await udSwitch(id, true); toast(`Export tuile ${id}…`, 10000); for (const e of sel) { files.push({ name: `${S.name}_${FILE_SUFFIX[e.key]}.${id}.png`, blob: await e.make(exportPrefs) }); await nextFrame(); } }
+    await udSwitch(back, true);
+  } else for (const e of sel) { files.push({ name: `${S.name}_${FILE_SUFFIX[e.key]}.png`, blob: await e.make(exportPrefs) }); await nextFrame(); }
   if (exportPrefs.zip && window.JSZip) {
     const z = new JSZip(); for (const f of files) z.file(f.name, f.blob);
     download(await z.generateAsync({ type: 'blob' }), `${S.name}_textures.zip`);
@@ -4090,7 +4403,7 @@ function dlgToNormal() {
 async function projectBlob() {
   const chans = [];
   for (const id of ORDER) { const ch = CH[id]; chans.push({ id, value: ch.value, def: ch.def, paint: ch.paint, png: await blobToDataURL(await canvasToBlob(ch.canvas)) }); }
-  const data = { app: 'PaintMe', version: 1, projType, zones: { show: TS.show, snap: TS.snap, tree: TS.tree, selPt: TS.selPt }, name: S.name, W: S.W, H: S.H, wrapX: S.wrapX, wrapY: S.wrapY, brush: S.brush, recents, s3: { repeatX: S3.repeatX, repeatY: S3.repeatY, bump: S3.bump }, trim: Object.fromEntries(TRIM_SAVE_KEYS.map(k => [k, TRIM[k]])), channels: chans, layers: await layersData() };
+  const data = { app: 'PaintMe', version: 1, projType, zones: { show: TS.show, snap: TS.snap, tree: TS.tree, selPt: TS.selPt }, name: S.name, W: S.W, H: S.H, wrapX: S.wrapX, wrapY: S.wrapY, brush: S.brush, recents, s3: { repeatX: S3.repeatX, repeatY: S3.repeatY, bump: S3.bump }, trim: Object.fromEntries(TRIM_SAVE_KEYS.map(k => [k, TRIM[k]])), channels: chans, layers: await layersData(), udim: await udSave() };
   return new Blob([JSON.stringify(data)], { type: 'application/json' });
 }
 async function saveProject(saveAs = false) {
@@ -4126,6 +4439,7 @@ async function openProject(file) {
     if (data.s3) Object.assign(S3, data.s3);
     if (data.trim) { Object.assign(TRIM, data.trim); if (TRIM.on) { buildTrimScene(); renderTrimWin(); } }
     if (data.recents) { recents.length = 0; recents.push(...data.recents); renderRecents(); }
+    if (data.udim) await udOpen(data.udim);
     buildTip(); syncBrushUI(); applyRepeat(); applyMaterial(); renderChannels(); pickerFromHex(CH[P.target].value); updateStatus();
     texForce = true; need2D = true; dirtyDoc = false; toast('Projet ouvert : ' + S.name);
   } catch (e) { console.error(e); toast('Fichier projet invalide'); }
@@ -4153,6 +4467,7 @@ $('#bUndo').onclick = undo; $('#bRedo').onclick = redo; $('#bHelp').onclick = dl
 $('#bPanels').onclick = togglePanels;
 $('#bFit').onclick = fitView;
 $('#bTiled').onclick = () => { S.tiled = !S.tiled; $('#bTiled').classList.toggle('on', S.tiled); need2D = true; };
+$('#bUV').onclick = () => setUV(!UVW.on); $('#bUV').classList.toggle('on', UVW.on);
 $('#wrapX').onchange = e => S.wrapX = e.target.checked; $('#wrapY').onchange = e => S.wrapY = e.target.checked;
 $('#unlit').onchange = e => { S3.unlit = e.target.checked; applyMaterial(); };
 $('#alphaCut').onchange = e => { S3.alphaCut = e.target.checked; applyMaterial(); };
@@ -4162,6 +4477,7 @@ $('#live3D').checked = S3.live;
 $('#live3D').onchange = e => { S3.live = e.target.checked; try { localStorage.setItem('pm_live3D', S3.live ? '1' : '0'); } catch (_) {} };
 $('#view3Sel').onchange = e => { S3.view = e.target.value; applyMaterial(); };
 $('#meshSel').onchange = e => { if (TRIM.on) trimEnable(false, true); setMesh(e.target.value); };
+$('#bUdim').onclick = () => udEnable(!UD.on);
 $('#bModel').onclick = async () => { const f = await pickFile('.glb,.gltf,.obj,.fbx'); if (f) loadModel(f); };
 $('#bPaint3D').onclick = () => setPaint3D(!S3.paint3D);
 { const AX = { X: new THREE.Vector3(1, 0, 0), Y: new THREE.Vector3(0, 1, 0), Z: new THREE.Vector3(0, 0, 1) };
@@ -4351,6 +4667,9 @@ window.addEventListener('keydown', e => {
   if (k === 'g') fillChannels();
   else if (k === 'f') fitView();
   else if (k === 't') $('#bTiled').click();
+  else if (k === 'u') setUV(!UVW.on);
+  else if (e.key === 'PageUp') { e.preventDefault(); udStep(-1); }
+  else if (e.key === 'PageDown') { e.preventDefault(); udStep(1); }
   else if (k === 'c') $('#tSwapView').click();
   else if (k === 'p') setPaint3D(!S3.paint3D);
   else if (k === 'm') trimEnable(!TRIM.on);
@@ -4631,6 +4950,7 @@ function trimCam(kind) {
 }
 function trimEnable(on, keepMesh) {
   if (on === TRIM.on) return;
+  if (on && UD.on) { toast('Quitte l\'UDIM avant d\'activer le trim sheet 3D'); return; }
   TRIM.on = on;
   $('#bTrim').classList.toggle('on', on);
   $('#trimWin').style.display = on ? '' : 'none';
