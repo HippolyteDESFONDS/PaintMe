@@ -92,6 +92,7 @@ input[type=color]{width:30px;height:24px;border:1px solid var(--line);border-rad
 .view canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #split{width:6px;background:var(--line);cursor:col-resize;flex:none;position:relative}
 #split:hover{background:#4a4d57}
+.tsbar{display:none;gap:4px;align-items:center;pointer-events:auto}#tsOk{background:var(--acc)!important;color:var(--acc-ink)!important;border-color:var(--acc)!important;font-weight:600}.tsbar.on{display:inline-flex}.tsbar select{max-width:120px}
 .vbar{position:absolute;top:8px;left:8px;right:8px;display:flex;gap:4px;align-items:center;z-index:2;pointer-events:none;flex-wrap:wrap}
 .vbar>*{pointer-events:auto}
 .vbar select{width:auto}
@@ -215,6 +216,28 @@ footer b{color:var(--text);font-weight:600}
   body.showpanels #left{left:46px} body.showpanels #right{right:0}
   body.showpanels #layersCol{display:flex;position:fixed;top:40px;bottom:24px;right:260px;width:220px;z-index:20;background:var(--panel)}
 }
+#qp{position:fixed;left:0;top:0;z-index:60;display:none;width:250px;background:rgba(29,30,36,.97);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.55);padding:7px 10px 10px;user-select:none;-webkit-user-select:none;touch-action:none}
+#qp.open{display:block}
+.qpHead{display:flex;align-items:center;gap:5px;font-size:10.5px;text-transform:uppercase;letter-spacing:.8px;color:var(--mute);font-weight:700;cursor:move;margin-bottom:6px;touch-action:none}
+.qpHead .grow{flex:1}
+.qpTgt{text-transform:none;letter-spacing:0;font-weight:400}
+.qpHead button{width:22px;height:22px;padding:0;border-radius:5px;font-size:11px;line-height:1;display:grid;place-items:center}
+.qpHead button.on{background:var(--acc);color:var(--acc-ink)}
+.qpTop{display:flex;align-items:center;gap:9px}
+.qpWheel{width:188px;height:188px;touch-action:none;cursor:crosshair;flex:none}
+.qpSide{display:flex;flex-direction:column;border-radius:7px;overflow:hidden;border:1px solid var(--line);flex:none}
+.qpSw{width:30px;height:40px}
+.qpSw.old{cursor:pointer}
+.qpRow{display:grid;grid-template-columns:62px 1fr 46px;align-items:center;gap:8px;margin-top:7px}
+.qpRow label{color:var(--mute);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qpTrack{position:relative;height:14px;border-radius:7px;cursor:pointer;touch-action:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+.qpThumb{position:absolute;top:50%;width:10px;height:18px;margin:-9px 0 0 -5px;border-radius:4px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.65),0 1px 4px rgba(0,0,0,.5);pointer-events:none}
+.qpVal{font-size:11px;text-align:right;font-variant-numeric:tabular-nums;color:var(--text)}
+.qpSep{height:1px;background:var(--line);margin:9px 0 1px}
+.qpRec{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;margin-top:10px}
+.qpRec div{aspect-ratio:1;border-radius:3px;cursor:pointer;border:1px solid rgba(255,255,255,.08)}
+#qpRing{position:fixed;z-index:61;pointer-events:none;border-radius:50%;border:1.5px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.7),inset 0 0 0 1px rgba(0,0,0,.7);display:none;transform:translate(-50%,-50%)}
+@media (pointer:coarse){ #qp{width:292px} .qpWheel{width:222px;height:222px} .qpTrack{height:22px;border-radius:11px} .qpThumb{width:14px;height:28px;margin:-14px 0 0 -7px} .qpRow{margin-top:11px} .qpHead button{width:30px;height:30px} }
 </style>
 <script type="importmap">
 {"imports":{
@@ -283,6 +306,7 @@ body.simple.pinLayers #secLayers .note{display:none}
       <option value="normal">Normal map</option>
       <option value="albnorm">Albedo en couleurs de normale</option>
       <option value="albedo">Albedo hand-painted</option>
+      <option value="trim">Trim sheet</option>
     </select>
     <button id="bOpen" title="Ouvrir un projet .paintme (Ctrl+O)">Ouvrir</button>
     <button id="bSave" title="Enregistrer le projet (Ctrl+S)">Enregistrer</button>
@@ -297,7 +321,7 @@ body.simple.pinLayers #secLayers .note{display:none}
     <button id="bUndo" class="ghost" title="Annuler (Ctrl+Z)">↶</button>
     <button id="bRedo" class="ghost" title="Rétablir (Ctrl+Y)">↷</button>
     <div class="grow"></div>
-    <button id="bSimple" class="ghost" title="Mode épuré : seulement les vues 2D/3D (Maj+Tab)">Épuré</button>
+    <button id="bSimple" class="ghost" title="Mode épuré : seulement les vues 2D/3D (touche ²)">Épuré</button>
     <button id="bPanels" class="ghost" title="Afficher/masquer les panneaux (Tab)">Panneaux</button>
     <button id="lay2" title="Vue 2D seule">2D</button>
     <button id="lay23" class="on" title="2D + 3D">2D | 3D</button>
@@ -312,6 +336,8 @@ body.simple.pinLayers #secLayers .note{display:none}
       <button class="tool" data-tool="eraser" title="Gomme : ramène les canaux actifs à leur valeur de fond (E)"><svg viewBox="0 0 24 24"><path d="M8 20h12"/><path d="M4.5 15.5l9-9a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L11 19H8z"/><path d="M9 11l5 5"/></svg></button>
       <button class="tool" data-tool="smudge" title="Estompe / doigt (S)"><svg viewBox="0 0 24 24"><path d="M9 13V5.5a1.5 1.5 0 0 1 3 0V11"/><path d="M12 10.5a1.5 1.5 0 0 1 3 0V12"/><path d="M15 11.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a5 5 0 0 1-4-2l-3-4a1.5 1.5 0 0 1 2.3-2L9 15"/></svg></button>
       <button class="tool" data-tool="blur" title="Flou (R)"><svg viewBox="0 0 24 24"><path d="M12 3.5c3 4 5.5 7 5.5 10a5.5 5.5 0 0 1-11 0c0-3 2.5-6 5.5-10z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/></svg></button>
+      <button class="tool" data-tool="cut" title="Découpe trim sheet (K) : clic = bande horizontale · Maj+clic (ou un doigt posé) = coupe verticale · glisser = déplacer · double-clic = supprimer"><svg viewBox="0 0 24 24"><path d="M3 9h18"/><path d="M3 15h18"/><path d="M12 9v6"/><circle cx="6" cy="20" r="1.6"/><circle cx="18" cy="20" r="1.6"/></svg></button>
+      <button class="tool" data-tool="zone" title="Choisir une zone à isoler (Z, ou Ctrl+clic avec n'importe quel outil) : on ne peint plus que dedans · Échap pour libérer"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1.5" stroke-dasharray="3 2"/><rect x="8" y="9" width="8" height="6" rx="1"/></svg></button>
       <button class="tool" data-tool="picker" title="Pipette (I ou Alt maintenu)"><svg viewBox="0 0 24 24"><path d="M14 6l4 4"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L17 9l-2-2z"/><path d="M15 8L6 17l-1 3 3-1 9-9"/></svg></button>
       <div class="tsep"></div>
       <button class="tool" id="tFill" title="Remplir les canaux actifs avec leur valeur (G)"><svg viewBox="0 0 24 24"><path d="M5 11l7-7 7 7-7 7z"/><path d="M5 11h14"/><path d="M20 15c0 1.5-1 2.5-1 3.5a1 1 0 0 0 2 0c0-1-1-2-1-3.5z"/></svg></button>
@@ -391,6 +417,8 @@ body.simple.pinLayers #secLayers .note{display:none}
           <button id="bTiled" class="on" title="Afficher la texture répétée pour voir les raccords (T)">Tuiles</button>
           <button id="bFit" title="Recadrer (F)">Recadrer</button>
           <span class="tag" id="zoomTag">100%</span>
+          <span class="tsbar" id="tsBarCut"><span class="tag">Grille</span><select id="tsSnap2" title="Aimantation des lignes de découpe"></select><button id="tsOk" class="primary" title="Valider la découpe et passer au choix de zone (Entrée)">✓ Valider</button></span>
+          <span class="tsbar" id="tsBarZone"><button id="tsFree2" title="Peindre à nouveau sur toute la texture (Échap)">Libérer la zone</button></span>
         </div>
         <div class="hint">Molette : zoom · Espace/clic milieu/clic droit : déplacer · Alt : pipette</div>
       </div>
@@ -456,13 +484,25 @@ body.simple.pinLayers #secLayers .note{display:none}
         <div id="chList"></div>
         <div class="note">Un clic = <b>un seul canal</b>. <b>Maj + clic</b> (ou un doigt gardé posé sur l'écran) pour en ajouter / retirer et peindre plusieurs canaux d'un même coup de brush.</div>
       </div>
+      <div class="sec" id="secTS">
+        <h3>Trim sheet (découpe)</h3>
+        <label class="chk" style="margin:2px 0 6px"><input type="checkbox" id="tsShow"> Afficher la découpe</label>
+        <div class="row nmsel"><label>Grille</label><select id="tsSnap"></select></div>
+        <div class="btns">
+          <button id="tsCut" title="Outil Découpe (K)">✂ Découper</button>
+          <button id="tsZone" title="Outil Zone (Z)">▭ Isoler une zone</button>
+          <button id="tsFree" class="ghost" title="Peindre à nouveau sur toute la texture (Échap)">Libérer</button>
+          <button id="tsClear" class="ghost" title="Supprimer toutes les lignes">Tout effacer</button>
+        </div>
+        <div class="note" id="tsInfo"></div>
+      </div>
       <div class="sec">
         <h3>Tiling</h3>
         <div class="row2">
           <label class="chk"><input type="checkbox" id="wrapX" checked> Raccord horizontal</label>
           <label class="chk"><input type="checkbox" id="wrapY" checked> Raccord vertical</label>
         </div>
-        <div class="note">Le brush qui sort d'un bord ressort du bord opposé : la texture reste tileable.</div>
+        <div class="note">Le brush qui sort d'un bord ressort du bord opposé : la texture reste tileable. Avec une zone de trim sheet isolée, le raccord se fait sur les bords de la zone.</div>
       </div>
       <div class="sec">
         <h3>Aperçu 3D</h3>
@@ -472,6 +512,7 @@ body.simple.pinLayers #secLayers .note{display:none}
         </div>
         <div id="r3dRows"></div>
         <div class="row2"><label class="chk"><input type="checkbox" id="showGrid"> Afficher la grille</label></div>
+        <div class="row2"><label class="chk" title="Décoché : la 3D se met à jour seulement au lever du stylet (le plus léger)"><input type="checkbox" id="live3D"> 3D en direct pendant le trait</label></div>
       </div>
     </aside>
   </div>
@@ -582,7 +623,7 @@ const ORDER = CH_DEFS.map(d => d.id);
 const CH = {};
 for (const d of CH_DEFS) CH[d.id] = { ...d };
 let CH_VER = 0;
-for (const id in CH) { let td = false; Object.defineProperty(CH[id], 'texDirty', { get: () => td, set: v => { td = v; if (v) CH_VER++; }, configurable: true }); }
+for (const id in CH) { let td = false; Object.defineProperty(CH[id], 'texDirty', { get: () => td, set: v => { td = v; if (v) { CH_VER++; if (!CH[id]._part) CH[id].dFull = true; } }, configurable: true }); }
 
 const S = {
   W: 1024, H: 1024, name: 'texture',
@@ -688,7 +729,7 @@ function compRect(id, x, y, w, h) {
     c.globalAlpha = r[3]; c.globalCompositeOperation = LAYERS[i].blend || 'source-over';
     c.drawImage(r[0], r[1], r[2], W, H, x0, y0, W, H);
   }
-  c.restore(); ch.texDirty = true;
+  c.restore(); texMark(ch, x0, y0, x1, y1);
 }
 function compAll() { for (const id of ORDER) compRect(id, 0, 0, S.W, S.H); need2D = true; texForce = true; }
 function initLayers() {
@@ -1313,8 +1354,9 @@ function nmBil(a, D, fx, fy) {
   return (a[i] * (1 - u) + a[i + 1] * u) * (1 - v) + (a[i + D] * (1 - u) + a[i + D + 1] * u) * v;
 }
 function nmStamp(N, cx, cy, r, ang, dirAng, a0, qbx, qby, g) {
-  const rr = ang ? r * 1.415 : r, x0 = Math.max(0, Math.floor(cx - rr)), y0 = Math.max(0, Math.floor(cy - rr)), x1 = Math.min(S.W, Math.ceil(cx + rr)), y1 = Math.min(S.H, Math.ceil(cy + rr));
+  const rr = ang ? r * 1.415 : r; let x0 = Math.max(0, Math.floor(cx - rr)), y0 = Math.max(0, Math.floor(cy - rr)), x1 = Math.min(S.W, Math.ceil(cx + rr)), y1 = Math.min(S.H, Math.ceil(cy + rr));
   if (x1 <= x0 || y1 <= y0 || a0 <= 0) return;
+  if (N.zone) { const z = N.zone; x0 = Math.max(x0, z.x); y0 = Math.max(y0, z.y); x1 = Math.min(x1, z.x + z.w); y1 = Math.min(y1, z.y + z.h); if (x1 <= x0 || y1 <= y0) return; }
   nmEnsure(N, x0, y0, x1, y1);
   const b = S.brush, T = NM_T, D = N.D, hD = D / 2, tip = N.tip, mode = N.mode, rel = b.nmRelief, pd = N.profD, invr = 1 / r;
   const ca = Math.cos(ang), sa = Math.sin(ang), cd = Math.cos(dirAng), sd = Math.sin(dirAng);
@@ -1557,6 +1599,13 @@ function paintTargets() { const L = LAYERS[activeLayer]; if (!L) return ORDER.ma
 
 function trimChained() { return typeof TRIM !== 'undefined' && TRIM.on; }
 function wrapOffsets(x0, y0, x1, y1, sampling) {
+  const wz = stroke && stroke.zone;
+  if (wz) {
+    const xs = [0], ys = [0];
+    if (S.wrapX) { if (x0 < wz.x) xs.push(wz.w); if (x1 > wz.x + wz.w) xs.push(-wz.w); }
+    if (S.wrapY) { if (y0 < wz.y) ys.push(wz.h); if (y1 > wz.y + wz.h) ys.push(-wz.h); }
+    const out = []; for (const ox of xs) for (const oy of ys) out.push([ox, oy]); return out;
+  }
   if (trimChained()) { // haut de la colonne k  <->  bas de la colonne k+1 (texture y = (1 - v) * H)
     const N = TRIM.cols, cw = S.W / N, col = clamp(Math.floor(((x0 + x1) / 2) / cw), 0, N - 1), out = [[0, 0]], sg = sampling ? -1 : 1;
     if (y0 < 0) out.push([sg * (col === N - 1 ? -(N - 1) * cw : cw), sg * S.H]);
@@ -1569,6 +1618,8 @@ function wrapOffsets(x0, y0, x1, y1, sampling) {
   const out = []; for (const ox of xs) for (const oy of ys) out.push([ox, oy]); return out;
 }
 function wrapPos(x, y) {
+  const wz = stroke && stroke.zone;
+  if (wz) return [S.wrapX ? wz.x + mod(x - wz.x, wz.w) : x, S.wrapY ? wz.y + mod(y - wz.y, wz.h) : y];
   if (trimChained()) {
     const N = TRIM.cols, cw = S.W / N; x = mod(x, S.W);
     while (y < 0) { y += S.H; x = mod(x + cw, S.W); }
@@ -1615,7 +1666,8 @@ function startStroke(x, y, rawP, opts = {}) {
   const p = pressureCurve(rawP);
   const all = nmCh ? [...chs, nmCh] : chs;
   stroke = { tool, ed: beginEdit(all), chs: all, regular: chs, x, y, p, rem: 0, sx: x, sy: y, pending: [], from3D: !!opts.from3D, lastAngle: 0, moved: false };
-  if (nmCh) { stroke.nm = nmBegin(nmCh, S.brush.size); nmSnapBegin(stroke.nm, x, y, dabSize(p)); }
+  stroke.zone = tsZone();
+  if (nmCh) { stroke.nm = nmBegin(nmCh, S.brush.size); nmSnapBegin(stroke.nm, x, y, dabSize(p)); stroke.nm.zone = stroke.zone; }
   if (tool === 'brush' || tool === 'eraser') {
     mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.globalAlpha = 1; mctx.clearRect(0, 0, S.W, S.H);
     if (tool === 'brush' && CH.color.paint) addRecent(CH.color.value);
@@ -1796,9 +1848,10 @@ function flush(force) {
         else composeRect(ch, r.x0, r.y0, w, h, valCss(ch, st.tool === 'eraser' ? ch.def : ch.value), S.brush.opacity);
       }
     }
+    if (st.zone) zoneRestore(st, r);
     for (const ch of st.chs) if (ch.layer) compRect(ch.id, r.x0, r.y0, w, h);
   }
-  for (const ch of st.chs) ch.texDirty = true;
+  for (const ch of st.chs) if (!ch.layer) { if (CH[ch.id] === ch) for (const r of rects) texMark(ch, r.x0, r.y0, r.x1, r.y1); else ch.texDirty = true; }
   need2D = true;
 }
 
@@ -1836,9 +1889,10 @@ function pickAt(x, y) {
 function fillChannels() {
   const chs = paintTargets(); if (!chs.length) { toast('Aucun canal coché'); return; }
   const ed = beginEdit(chs);
-  for (const ch of chs) { ch.ctx.globalAlpha = 1; ch.ctx.fillStyle = valCss(ch, ch.value); ch.ctx.fillRect(0, 0, S.W, S.H); ch.texDirty = true; }
-  for (const ch of chs) if (ch.layer) compRect(ch.id, 0, 0, S.W, S.H);
-  bboxAdd(ed, 0, 0, S.W, S.H); endEdit(ed, 'Remplissage');
+  const z = tsZone() || { x: 0, y: 0, w: S.W, h: S.H };
+  for (const ch of chs) { ch.ctx.globalAlpha = 1; ch.ctx.fillStyle = valCss(ch, ch.value); ch.ctx.fillRect(z.x, z.y, z.w, z.h); ch.texDirty = true; }
+  for (const ch of chs) if (ch.layer) compRect(ch.id, z.x, z.y, z.w, z.h);
+  bboxAdd(ed, z.x, z.y, z.x + z.w, z.y + z.h); endEdit(ed, 'Remplissage');
   need2D = true; texForce = true;
   toast('Rempli : ' + chs.map(c => c.name).join(', '));
 }
@@ -1868,7 +1922,9 @@ function drawCursor() { // curseur du pinceau : canvas séparé, sans redessiner
   const cc = $('#c2dCur'), dpr = dpr2D(), [w, h] = viewSize(), cw = Math.round(w * dpr), chh = Math.round(h * dpr);
   if (cc.width !== cw || cc.height !== chh) { cc.width = cw; cc.height = chh; }
   const g = cc.getContext('2d'); g.clearRect(0, 0, cw, chh);
-  if (V.inside && !panning && S.tool !== 'picker' && !altDown) {
+  if (V.inside && !panning && S.tool === 'cut' && !(V.ctrl && tsHasCuts())) drawCutPreview(g, dpr);
+  if (V.inside && !panning && (S.tool === 'zone' || (V.ctrl && tsHasCuts()))) drawZoneHover(g, dpr);
+  if (V.inside && !panning && S.tool !== 'picker' && S.tool !== 'cut' && S.tool !== 'zone' && !altDown) {
     const r = Math.max(1, S.brush.size / 2 * V.zoom) * dpr, X = V.mx * dpr, Y = V.my * dpr;
     g.lineWidth = 1.5 * dpr;
     g.strokeStyle = 'rgba(0,0,0,.65)'; g.beginPath(); g.arc(X, Y, r + 1 * dpr, 0, 7); g.stroke();
@@ -1927,6 +1983,7 @@ function draw2D() {
   g.strokeRect(Math.round(ox) + .5, Math.round(oy) + .5, Math.round(tw) - 1, Math.round(th) - 1);
   g.setLineDash([]);
   drawTrimGuides(g, ox, oy, tw, th, i0, i1, j0, j1, dpr);
+  drawZones(g, ox, oy, tw, th, i0, i1, j0, j1, dpr);
   // pixel grid when very zoomed
   if (V.zoom >= 12) {
     g.strokeStyle = 'rgba(0,0,0,.25)'; g.beginPath();
@@ -1963,15 +2020,252 @@ c2d.addEventListener('pointerdown', e => {
     else if (gTap) { gTap.max = Math.max(gTap.max, touches.size); gTap.pts.set(e.pointerId, [sx, sy]); }
     if (touches.size === 3) { pinch = null; return; }
     if (touches.size === 2) { cancelStroke(); startPinch(); return; }
-    if (penSeen) { panning = { sx, sy, ox: V.ox, oy: V.oy, id: e.pointerId }; return; }
+    if (penSeen) { if (touches.size === 1) qpLongPress(e); panning = { sx, sy, ox: V.ox, oy: V.oy, id: e.pointerId }; return; }
   }
   if (e.button === 1 || e.button === 2 || spaceDown) { panning = { sx, sy, ox: V.ox, oy: V.oy, id: e.pointerId }; c2d.style.cursor = 'grabbing'; return; }
   if (e.button !== 0) return;
   const [tx, ty] = screenToTex(sx, sy);
+  if (S.tool === 'zone' || ((e.ctrlKey || e.metaKey) && tsHasCuts())) { zonePick(tx, ty); return; }
+  if (S.tool === 'cut') { cutDown(tx, ty, e); return; }
   if (S.tool === 'picker' || e.altKey) { pickAt(tx, ty); stroke = null; picking = true; return; }
   startStroke(tx, ty, evPressure(e));
 });
 let picking = false;
+
+/* =========================================================================
+   Trim sheet : découpe en bandes horizontales puis en zones, et isolation d'une zone
+   ========================================================================= */
+const TS = { show: false, snap: 16, tree: null, selPt: null };
+let cutDrag = null, cutLastTap = { t: 0, node: null };
+// arbre de découpe : chaque nœud est un rectangle, coupé une fois (h ou v) en deux enfants a / b
+function tsRoot() { if (!TS.tree) TS.tree = { s: null }; return TS.tree; }
+function tsHasCuts() { return !!(TS.tree && TS.tree.s); }
+function tsWalk(fn) {
+  const rec = (n, x, y, w, h, par) => {
+    fn(n, x, y, w, h, par);
+    if (!n.s) return;
+    if (n.s.d === 'h') { const k = n.s.at - y; rec(n.a, x, y, w, k, n); rec(n.b, x, n.s.at, w, h - k, n); }
+    else { const k = n.s.at - x; rec(n.a, x, y, k, h, n); rec(n.b, n.s.at, y, w - k, h, n); }
+  };
+  rec(tsRoot(), 0, 0, S.W, S.H, null);
+}
+function tsFix() { // garde chaque coupe à l'intérieur de son rectangle (après un déplacement)
+  const rec = (n, x, y, w, h) => {
+    if (!n.s) return;
+    if (n.s.d === 'h') { if (h < 2) { n.s = null; delete n.a; delete n.b; return; } n.s.at = clamp(Math.round(n.s.at), y + 1, y + h - 1); const k = n.s.at - y; rec(n.a, x, y, w, k); rec(n.b, x, n.s.at, w, h - k); }
+    else { if (w < 2) { n.s = null; delete n.a; delete n.b; return; } n.s.at = clamp(Math.round(n.s.at), x + 1, x + w - 1); const k = n.s.at - x; rec(n.a, x, y, k, h); rec(n.b, n.s.at, y, w - k, h); }
+  };
+  rec(tsRoot(), 0, 0, S.W, S.H);
+}
+function tsZones() { const out = []; tsWalk((n, x, y, w, h) => { if (!n.s) out.push({ x, y, w, h, node: n }); }); return out; }
+function tsLines() { const out = []; tsWalk((n, x, y, w, h) => { if (n.s) out.push({ node: n, d: n.s.d, at: n.s.at, x, y, w, h }); }); return out; }
+function tsZoneAt(x, y) { return tsZones().find(z => x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h) || null; }
+function tsZone() { return TS.selPt ? tsZoneAt(TS.selPt[0], TS.selPt[1]) : null; }
+function tsSnap(v, size) {
+  if (!(TS.snap > 0)) return Math.round(v);
+  const step = size / TS.snap; return Math.round(Math.round(v / step) * step);
+}
+function tsChanged() { need2D = true; needCur = true; dirtyDoc = autoDirty = true; tsUI(); }
+// ancien format (bandes ys + coupes xs) -> arbre
+function tsFromBands(ys, xs) {
+  const vsplit = (cuts, x0) => { const n = { s: null }; const c = cuts.filter(v => v > x0); if (!c.length) return n; n.s = { d: 'v', at: c[0] }; n.a = { s: null }; n.b = vsplit(c.slice(1), c[0]); return n; };
+  const band = (y0, list) => { const key = String(y0), cuts = (xs && xs[key] || []).slice().sort((a, b) => a - b);
+    if (!list.length) return vsplit(cuts, 0);
+    const n = { s: { d: 'h', at: list[0] } }; n.a = vsplit(cuts, 0); n.b = band(list[0], list.slice(1)); return n; };
+  return band(0, (ys || []).slice().sort((a, b) => a - b));
+}
+// aimantation intelligente : milieu, alignement sur les bords des zones voisines, même taille que la voisine
+function tsPick(raw, cands, gridV) {
+  const tol = 8 / V.zoom; let best = null;
+  for (const c of cands) { const d = Math.abs(raw - c.v); if (d < tol && (!best || d < best.d)) best = { d, c }; }
+  const v = Math.round(best ? best.c.v : gridV);
+  const tags = [], guides = [];
+  for (const c of cands) if (Math.abs(c.v - v) < 0.75) { if (!tags.includes(c.tag)) tags.push(c.tag); if (c.guide) guides.push(c.guide); }
+  return { v, tags, guides };
+}
+function tsSmart(raw, d, R) { // R : rectangle coupé (zone ou nœud déplacé) ; d : 'h' (valeur y) ou 'v' (valeur x)
+  const lo = d === 'h' ? R.y : R.x, hi = d === 'h' ? R.y + R.h : R.x + R.w, cands = [{ v: (lo + hi) / 2, tag: 'milieu' }];
+  for (const M of tsZones()) {
+    if (M.x >= R.x && M.y >= R.y && M.x + M.w <= R.x + R.w && M.y + M.h <= R.y + R.h) continue; // à l'intérieur du rectangle coupé
+    if (d === 'h') {
+      const side = (M.x + M.w === R.x || M.x === R.x + R.w) && M.y < R.y + R.h && M.y + M.h > R.y;
+      if (side) for (const e of [M.y, M.y + M.h]) if (e > lo && e < hi) cands.push({ v: e, tag: 'aligné', guide: { d: 'h', at: e, a: M.x, b: M.x + M.w } });
+      const ov = M.x < R.x + R.w && M.x + M.w > R.x;
+      if (ov && M.y + M.h === R.y) cands.push({ v: R.y + M.h, tag: '= voisine' });
+      if (ov && M.y === R.y + R.h) cands.push({ v: R.y + R.h - M.h, tag: '= voisine' });
+    } else {
+      const side = (M.y + M.h === R.y || M.y === R.y + R.h) && M.x < R.x + R.w && M.x + M.w > R.x;
+      if (side) for (const e of [M.x, M.x + M.w]) if (e > lo && e < hi) cands.push({ v: e, tag: 'aligné', guide: { d: 'v', at: e, a: M.y, b: M.y + M.h } });
+      const ov = M.y < R.y + R.h && M.y + M.h > R.y;
+      if (ov && M.x + M.w === R.x) cands.push({ v: R.x + M.w, tag: '= voisine' });
+      if (ov && M.x === R.x + R.w) cands.push({ v: R.x + R.w - M.w, tag: '= voisine' });
+    }
+  }
+  const r = tsPick(raw, cands.filter(c => c.v > lo && c.v < hi), tsSnap(raw, d === 'h' ? S.H : S.W));
+  r.v = clamp(r.v, lo + 1, hi - 1); r.lo = lo; r.hi = hi; r.d = d; r.R = R; return r;
+}
+function tsCut(x, y, d) { // coupe la zone sous le point, et seulement elle
+  const L = tsZoneAt(x, y); if (!L) return;
+  const r = tsSmart(d === 'h' ? y : x, d, L);
+  if (r.v <= r.lo || r.v >= r.hi) return;
+  L.node.s = { d, at: r.v }; L.node.a = { s: null }; L.node.b = { s: null };
+  tsChanged();
+}
+function tsHit(x, y) { // ligne de découpe sous le curseur (la plus proche, la plus profonde en cas d'égalité)
+  const tol = 7 / V.zoom; let best = null;
+  for (const l of tsLines()) {
+    const dist = l.d === 'h' ? (x >= l.x && x <= l.x + l.w ? Math.abs(y - l.at) : Infinity) : (y >= l.y && y <= l.y + l.h ? Math.abs(x - l.at) : Infinity);
+    if (dist < tol && (!best || dist <= best.dist)) best = { ...l, dist };
+  }
+  return best;
+}
+function tsDelete(l) { l.node.s = null; delete l.node.a; delete l.node.b; tsChanged(); }
+function cutDown(tx, ty, e) {
+  const x = mod(tx, S.W), y = mod(ty, S.H), h = tsHit(x, y);
+  if (h) {
+    const now = performance.now();
+    if (cutLastTap.node === h.node && now - cutLastTap.t < 380) { tsDelete(h); cutLastTap = { t: 0, node: null }; return; }
+    cutLastTap = { t: now, node: h.node }; cutDrag = { h, ox: tx - x, oy: ty - y }; return;
+  }
+  tsCut(x, y, (e.shiftKey || touchHeld > 0) ? 'v' : 'h');
+  TS.show = true; tsUI();
+}
+function cutMove(tx, ty) {
+  const d = cutDrag; if (!d) return;
+  const n = d.h.node, R = { x: d.h.x, y: d.h.y, w: d.h.w, h: d.h.h };
+  const r = tsSmart(d.h.d === 'h' ? ty - d.oy : tx - d.ox, d.h.d, R);
+  if (r.v !== n.s.at) { n.s.at = r.v; tsFix(); tsChanged(); }
+  d.res = r; needCur = true;
+}
+function zonePick(tx, ty) {
+  const x = mod(tx, S.W), y = mod(ty, S.H), z = tsZoneAt(x, y), cur = tsZone();
+  if (cur && z && cur.x === z.x && cur.y === z.y) TS.selPt = null; else TS.selPt = z ? [z.x + z.w / 2, z.y + z.h / 2] : null;
+  tsChanged(); updateStatus();
+  if (TS.selPt) toast(`Zone isolée : ${z.w} × ${z.h} px — Échap pour libérer`, 1800);
+  if (S.tool === 'zone' || S.tool === 'cut') { zHold.picked = true; setTool(lastPaintTool); }
+}
+function tsValidate() { // fin de la découpe : on passe au choix de la zone à peindre
+  TS.show = true; setTool('zone'); tsChanged();
+  toast(tsZones().length > 1 ? 'Découpe validée — touche une zone pour la peindre (plus tard : Ctrl+clic ou Z maintenu + clic)' : 'Découpe validée', 2200);
+}
+function tsFree() { if (!TS.selPt) return; TS.selPt = null; tsChanged(); updateStatus(); toast('Toute la texture', 900); }
+// remet en place ce qui a débordé de la zone isolée (vaut pour tous les outils)
+function zoneRestore(st, r) {
+  const z = st.zone, parts = [];
+  const ix0 = Math.max(r.x0, z.x), iy0 = Math.max(r.y0, z.y), ix1 = Math.min(r.x1, z.x + z.w), iy1 = Math.min(r.y1, z.y + z.h);
+  if (ix1 <= ix0 || iy1 <= iy0) parts.push([r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0]);
+  else {
+    if (iy0 > r.y0) parts.push([r.x0, r.y0, r.x1 - r.x0, iy0 - r.y0]);
+    if (r.y1 > iy1) parts.push([r.x0, iy1, r.x1 - r.x0, r.y1 - iy1]);
+    if (ix0 > r.x0) parts.push([r.x0, iy0, ix0 - r.x0, iy1 - iy0]);
+    if (r.x1 > ix1) parts.push([ix1, iy0, r.x1 - ix1, iy1 - iy0]);
+  }
+  for (const ch of st.chs) for (const [x, y, w, h] of parts) if (w > 0 && h > 0) { ch.ctx.clearRect(x, y, w, h); ch.ctx.drawImage(ch.snap, x, y, w, h, x, y, w, h); }
+}
+// affichage : lignes, zone isolée, grille d'aimantation
+function drawZones(g, ox, oy, tw, th, i0, i1, j0, j1, dpr) {
+  const zone = tsZone(), editing = S.tool === 'cut' || S.tool === 'zone';
+  if (!TS.show && !zone && !editing) return;
+  const kx = tw / S.W, ky = th / S.H, lines = tsLines();
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const X = ox + i * tw, Y = oy + j * th, main = i === 0 && j === 0;
+    if (zone) { // assombrir hors zone
+      g.fillStyle = 'rgba(8,9,12,.55)';
+      const zx = X + zone.x * kx, zy = Y + zone.y * ky, zw = zone.w * kx, zh = zone.h * ky;
+      g.fillRect(X, Y, tw, zy - Y); g.fillRect(X, zy + zh, tw, Y + th - zy - zh); g.fillRect(X, zy, zx - X, zh); g.fillRect(zx + zw, zy, X + tw - zx - zw, zh);
+      g.strokeStyle = '#ff8a3d'; g.lineWidth = 2 * dpr; g.setLineDash([]); g.strokeRect(zx + 1, zy + 1, zw - 2, zh - 2);
+    }
+    if (editing && main && TS.snap > 0 && TS.snap <= 64) { // grille d'aimantation
+      g.strokeStyle = 'rgba(62,199,255,.16)'; g.lineWidth = 1; g.setLineDash([2 * dpr, 4 * dpr]); g.beginPath();
+      for (let k = 1; k < TS.snap; k++) { const yy = Math.round(Y + k * th / TS.snap) + .5, xx = Math.round(X + k * tw / TS.snap) + .5; g.moveTo(X, yy); g.lineTo(X + tw, yy); g.moveTo(xx, Y); g.lineTo(xx, Y + th); }
+      g.stroke(); g.setLineDash([]);
+    }
+    if (TS.show || editing) {
+      g.globalAlpha = main ? 1 : 0.35; g.strokeStyle = '#3ec7ff'; g.lineWidth = (main ? 1.6 : 1) * dpr; g.beginPath();
+      for (const l of lines) {
+        if (l.d === 'h') { const yy = Math.round(Y + l.at * ky) + .5; g.moveTo(X + l.x * kx, yy); g.lineTo(X + (l.x + l.w) * kx, yy); }
+        else { const xx = Math.round(X + l.at * kx) + .5; g.moveTo(xx, Y + l.y * ky); g.lineTo(xx, Y + (l.y + l.h) * ky); }
+      }
+      g.stroke(); g.globalAlpha = 1;
+    }
+  }
+}
+// outil Zone : la zone sous le curseur (ou sous le Pencil en survol) s'éclaire légèrement
+function drawZoneHover(g, dpr) {
+  const [tx, ty] = screenToTex(V.mx, V.my), x = mod(tx, S.W), y = mod(ty, S.H), zn = tsZoneAt(x, y); if (!zn) return;
+  const k = V.zoom * dpr, X = (V.ox + (tx - x) * V.zoom) * dpr + zn.x * k, Y = (V.oy + (ty - y) * V.zoom) * dpr + zn.y * k, w = zn.w * k, h = zn.h * k;
+  const cur = tsZone(), same = cur && cur.x === zn.x && cur.y === zn.y;
+  g.fillStyle = same ? 'rgba(255,255,255,.06)' : 'rgba(255,138,61,.13)'; g.fillRect(X, Y, w, h);
+  g.strokeStyle = 'rgba(255,138,61,.9)'; g.lineWidth = 1.6 * dpr; g.setLineDash([6 * dpr, 4 * dpr]); g.strokeRect(X + dpr, Y + dpr, w - 2 * dpr, h - 2 * dpr); g.setLineDash([]);
+  const txt = same ? 'toucher pour libérer' : `${zn.w} × ${zn.h} px`;
+  g.font = `600 ${11 * dpr}px system-ui, sans-serif`; const tw = g.measureText(txt).width + 12 * dpr, th = 18 * dpr;
+  const lx = Math.max(X + 4 * dpr, 4 * dpr), ly = Math.max(Y + 4 * dpr, 4 * dpr);
+  g.fillStyle = 'rgba(30,20,12,.88)'; g.fillRect(lx, ly, tw, th); g.fillStyle = '#ffb27a'; g.fillText(txt, lx + 6 * dpr, ly + 13 * dpr);
+}
+// ligne fantôme : verte + étiquette quand elle tombe au milieu, s'aligne ou reprend la taille d'une voisine
+function drawCutPreview(g, dpr) {
+  const [tx, ty] = screenToTex(V.mx, V.my), x = mod(tx, S.W), y = mod(ty, S.H), z = V.zoom * dpr;
+  const X = (V.ox + (tx - x) * V.zoom) * dpr, Y = (V.oy + (ty - y) * V.zoom) * dpr;
+  let res = null;
+  if (cutDrag && cutDrag.res) res = cutDrag.res;
+  else if (!cutDrag) {
+    const h = tsHit(x, y);
+    if (h) { // ligne existante sous le curseur : surlignée (glisser = déplacer, double-clic = supprimer)
+      g.strokeStyle = '#ff8a3d'; g.lineWidth = 2.5 * dpr; g.beginPath();
+      if (h.d === 'h') { const yy = Y + h.at * z; g.moveTo(X + h.x * z, yy); g.lineTo(X + (h.x + h.w) * z, yy); }
+      else { const xx = X + h.at * z; g.moveTo(xx, Y + h.y * z); g.lineTo(xx, Y + (h.y + h.h) * z); }
+      g.stroke(); return;
+    }
+    const L = tsZoneAt(x, y); if (!L) return;
+    const d = (V.shift || touchHeld > 0) ? 'v' : 'h';
+    res = tsSmart(d === 'h' ? y : x, d, L);
+  }
+  if (!res) return;
+  const R = res.R, ok = res.tags.length > 0;
+  g.strokeStyle = ok ? '#5be38a' : 'rgba(255,255,255,.85)'; g.lineWidth = (ok ? 2.2 : 1.2) * dpr; g.setLineDash(ok ? [] : [5 * dpr, 4 * dpr]); g.beginPath();
+  let lx, ly, sizes;
+  if (res.d === 'h') { const yy = Y + res.v * z; g.moveTo(X + R.x * z, yy); g.lineTo(X + (R.x + R.w) * z, yy); lx = V.mx * dpr + 14 * dpr; ly = yy - 8 * dpr; sizes = `${res.v - res.lo} / ${res.hi - res.v} px`; }
+  else { const xx = X + res.v * z; g.moveTo(xx, Y + R.y * z); g.lineTo(xx, Y + (R.y + R.h) * z); lx = xx + 8 * dpr; ly = V.my * dpr - 10 * dpr; sizes = `${res.v - res.lo} | ${res.hi - res.v} px`; }
+  g.stroke(); g.setLineDash([]);
+  if (res.guides.length) { // prolonge l'alignement le long du bord de la zone voisine
+    g.strokeStyle = 'rgba(91,227,138,.8)'; g.lineWidth = 1.4 * dpr; g.setLineDash([3 * dpr, 3 * dpr]); g.beginPath();
+    for (const gd of res.guides) { if (gd.d === 'h') { const yy = Y + gd.at * z; g.moveTo(X + gd.a * z, yy); g.lineTo(X + gd.b * z, yy); } else { const xx = X + gd.at * z; g.moveTo(xx, Y + gd.a * z); g.lineTo(xx, Y + gd.b * z); } }
+    g.stroke(); g.setLineDash([]);
+  }
+  if (ok && res.tags.includes('milieu')) { // repères aux bords de la section coupée en deux
+    g.fillStyle = '#5be38a';
+    if (res.d === 'h') for (const yy of [Y + res.lo * z, Y + res.hi * z]) g.fillRect(V.mx * dpr - 6 * dpr, yy - 1.5 * dpr, 12 * dpr, 3 * dpr);
+    else for (const xx of [X + res.lo * z, X + res.hi * z]) g.fillRect(xx - 1.5 * dpr, V.my * dpr - 6 * dpr, 3 * dpr, 12 * dpr);
+  }
+  const txt = (ok ? res.tags.join(' · ') + '  ' : '') + sizes;
+  g.font = `600 ${11 * dpr}px system-ui, sans-serif`; const w = g.measureText(txt).width + 12 * dpr, hh = 18 * dpr;
+  g.fillStyle = ok ? 'rgba(20,60,35,.92)' : 'rgba(20,21,25,.85)'; g.fillRect(lx, ly - hh + 4 * dpr, w, hh);
+  g.fillStyle = ok ? '#7dffa8' : '#e7e7ec'; g.fillText(txt, lx + 6 * dpr, ly - 1 * dpr);
+}
+function tsUI() {
+  if (!$('#tsShow')) return;
+  $('#tsShow').checked = TS.show; $('#tsSnap').value = String(TS.snap); $('#tsSnap2').value = String(TS.snap);
+  $('#tsBarCut').classList.toggle('on', S.tool === 'cut'); $('#tsBarZone').classList.toggle('on', !!tsZone() && S.tool !== 'cut');
+  const z = tsZone(), nz = tsZones().length;
+  $('#tsInfo').innerHTML = (tsHasCuts() ? `${nz} zone(s). ` : 'Aucune découpe. ')
+    + (z ? `<b>Zone isolée : ${z.w} × ${z.h} px</b> — on ne peint que dedans, et le raccord se fait sur ses bords.` : 'On peint sur toute la texture.')
+    + '<br>Découpe : clic = coupe horizontale de la zone sous le curseur · Maj+clic (ou un doigt posé) = coupe verticale · glisser une ligne = la déplacer · double-clic = la supprimer.';
+  $('#tsFree').disabled = !z;
+}
+function initTS() {
+  const sel = $('#tsSnap');
+  for (const n of [2, 4, 8, 16, 32, 64, 128]) sel.append(el('option', { value: n }, `1/${n}`));
+  sel.append(el('option', { value: 0 }, 'Libre (au pixel)'));
+  sel.onchange = () => { TS.snap = +sel.value; tsChanged(); };
+  const sel2 = $('#tsSnap2'); for (const o of sel.options) sel2.append(el('option', { value: o.value }, o.textContent));
+  sel2.onchange = () => { TS.snap = +sel2.value; tsChanged(); };
+  $('#tsOk').onclick = tsValidate; $('#tsFree2').onclick = tsFree;
+  $('#tsShow').onchange = e => { TS.show = e.target.checked; tsChanged(); };
+  $('#tsCut').onclick = () => setTool('cut'); $('#tsZone').onclick = () => setTool('zone');
+  $('#tsFree').onclick = tsFree;
+  $('#tsClear').onclick = () => { if (tsHasCuts() && !confirm('Supprimer toute la découpe ?')) return; TS.tree = null; TS.selPt = null; tsChanged(); updateStatus(); };
+  tsUI();
+}
 c2d.addEventListener('pointermove', e => {
   const [sx, sy] = evPos(e);
   V.mx = sx; V.my = sy; V.inside = true;
@@ -1979,7 +2273,8 @@ c2d.addEventListener('pointermove', e => {
     if (gTap && gTap.pts.has(e.pointerId)) { const p = gTap.pts.get(e.pointerId); if (Math.hypot(sx - p[0], sy - p[1]) > 12) gTap.moved = true; } if (pinch) { updatePinch(); return; } }
   if (panning) { V.ox = panning.ox + sx - panning.sx; V.oy = panning.oy + sy - panning.sy; need2D = true; return; }
   const [tx, ty] = screenToTex(sx, sy);
-  updatePos(tx, ty);
+  updatePos(tx, ty); V.shift = e.shiftKey; V.ctrl = e.ctrlKey || e.metaKey;
+  if (cutDrag) { cutMove(tx, ty); return; }
   if (picking) { pickAt(tx, ty); return; }
   if (stroke && e.pointerType === 'pen') penMark();
   if (stroke && !stroke.from3D) {
@@ -2000,7 +2295,7 @@ function endPointer(e) {
     if (touches.size > 0) return;
   }
   if (panning) { panning = null; c2d.style.cursor = spaceDown ? 'grab' : 'crosshair'; return; }
-  picking = false;
+  picking = false; cutDrag = null;
   if (stroke && !stroke.from3D) endStroke();
 }
 c2d.addEventListener('pointerup', endPointer);
@@ -2053,7 +2348,7 @@ scene.add(keyLight);
 const hemi = new THREE.HemisphereLight(0xdfe6ff, 0x2a2420, 0.25); scene.add(hemi);
 const grid = new THREE.GridHelper(6, 12, 0x555a66, 0x34373f); grid.position.y = -1.25; grid.visible = false; scene.add(grid);
 
-const S3 = { view: 'final', repeatX: 3, repeatY: 3, bump: 1.5, emissive: 1, env: 0.9, light: 1.6, lightAngle: 40, unlit: false, alphaCut: false, rotate: false, paint3D: false, mesh: 'plane' };
+const S3 = { live: !LOWPOWER, view: 'final', repeatX: 3, repeatY: 3, bump: 1.5, emissive: 1, env: 0.9, light: 1.6, lightAngle: 40, unlit: false, alphaCut: false, rotate: false, paint3D: false, mesh: 'plane' };
 const litMat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, side: THREE.DoubleSide, emissive: 0xffffff });
 const unlitMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
 
@@ -2245,14 +2540,63 @@ async function loadModel(file) {
   } catch (err) { console.error(err); toast('Impossible de charger ce modèle'); }
 }
 
+/* ---- envoi partiel des textures : pendant un trait, seul le rectangle peint part sur la carte graphique ---- */
+const TSUB = new Map();
+function subCanvas(w, h) { const k = w + 'x' + h; let c = TSUB.get(k); if (!c) { if (TSUB.size > 48) TSUB.clear(); c = mkCanvas(w, h); TSUB.set(k, c); } return c; }
+function texMark(ch, x0, y0, x1, y1) {
+  ch._part = true; ch.texDirty = true; ch._part = false;
+  if (ch.dFull) return;
+  const A = 32, L = ch.dRects || (ch.dRects = []);
+  let q = [Math.max(0, Math.floor(x0 / A) * A), Math.max(0, Math.floor(y0 / A) * A), Math.min(S.W, Math.ceil(x1 / A) * A), Math.min(S.H, Math.ceil(y1 / A) * A)];
+  if (q[2] <= q[0] || q[3] <= q[1]) return;
+  for (let i = 0; i < L.length;) {
+    const p = L[i];
+    if (p[0] <= q[2] && q[0] <= p[2] && p[1] <= q[3] && q[1] <= p[3]) { q = [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[2], q[2]), Math.max(p[3], q[3])]; L.splice(i, 1); i = 0; }
+    else i++;
+  }
+  L.push(q);
+  if (L.length > 8) { const u = L.reduce((a, p) => [Math.min(a[0], p[0]), Math.min(a[1], p[1]), Math.max(a[2], p[2]), Math.max(a[3], p[3])]); L.length = 0; L.push(u); }
+  let area = 0; for (const p of L) area += (p[2] - p[0]) * (p[3] - p[1]);
+  if (area > S.W * S.H * 0.4) { ch.dFull = true; ch.dRects = null; }
+}
+const TEXSTAT = { full: 0, part: 0 };
+function texSub(t, src, rects) {
+  if (!t || t.image !== src) return false;
+  const rs = [renderer, L2.r].filter(Boolean);
+  for (const r of rs) { const p = r.properties.get(t); if (p.__webglTexture && (p.__version !== t.version || !r.capabilities.isWebGL2)) return false; }
+  const live = rs.filter(r => r.properties.get(t).__webglTexture); // jamais affichée ailleurs : elle partira entière au premier usage
+  const bind = r => {
+    const gl = r.getContext();
+    r.state.bindTexture(gl.TEXTURE_2D, r.properties.get(t).__webglTexture);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, t.flipY); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, t.premultiplyAlpha);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, t.unpackAlignment); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+    return gl;
+  };
+  for (const [x0, y0, x1, y1] of rects) { // un rectangle à la fois : le canvas tampon peut servir à plusieurs rectangles de même taille
+    const w = x1 - x0, h = y1 - y0, c = subCanvas(w, h), g = c.getContext('2d');
+    g.globalCompositeOperation = 'copy'; g.drawImage(src, x0, y0, w, h, 0, 0, w, h);
+    for (const r of live) bind(r).texSubImage2D(r.getContext().TEXTURE_2D, 0, x0, t.flipY ? src.height - y1 : y0, w, h, r.getContext().RGBA, r.getContext().UNSIGNED_BYTE, c);
+  }
+  if (t.generateMipmaps && t.minFilter !== THREE.LinearFilter && t.minFilter !== THREE.NearestFilter) for (const r of live) bind(r).generateMipmap(r.getContext().TEXTURE_2D);
+  TEXSTAT.part++;
+  return true;
+}
 let texForce = false, lastUp = 0;
 function uploadTextures() {
   const now = performance.now(), px = S.W * S.H;
-  const interval = px >= 4096 * 4096 ? 260 : px >= 2048 * 2048 ? 120 : px >= 1024 * 1024 ? 45 : 16;
-  if (LOWPOWER && stroke && !texForce) return; // iPad : la 3D se met à jour au lever du stylet
+  let full = false;
+  for (const id of ORDER) { const ch = CH[id]; if (ch.texDirty && (ch.dFull || !ch.dRects)) full = true; }
+  const interval = full ? (px >= 4096 * 4096 ? 260 : px >= 2048 * 2048 ? 120 : px >= 1024 * 1024 ? 45 : 16) : (LOWPOWER ? 90 : 33);
+  if (stroke && !texForce && !S3.live) return; // option : la 3D se met à jour au lever du stylet
   if (!texForce && now - lastUp < interval) return;
   let up = false;
-  for (const id of ORDER) { const ch = CH[id]; if (ch.texDirty) { ch.tex.needsUpdate = true; ch.texDirty = false; up = true; if (id === 'color') { if (L2.cnTex) L2.cnTex.needsUpdate = true; if (cnTex3) cnTex3.needsUpdate = true; } } }
+  for (const id of ORDER) {
+    const ch = CH[id]; if (!ch.texDirty) continue;
+    const rects = ch.dFull ? null : ch.dRects;
+    ch.texDirty = false; ch.dFull = false; ch.dRects = null; up = true;
+    const texs = [ch.tex]; if (id === 'color') texs.push(L2.cnTex, cnTex3);
+    for (const t of texs) if (t && !(rects && texSub(t, ch.canvas, rects))) { t.needsUpdate = true; TEXSTAT.full++; }
+  }
   if (up) need3D = true;
   if (up && L2.on) { L2.dirty = true; need2D = true; }
   texForce = false; lastUp = now;
@@ -2288,7 +2632,9 @@ function hit3D(e) {
 c3d.addEventListener('pointerdown', e => {
   notePen(e);
   if (e.pointerType === 'touch' && penSeen) return;
-  if (!S3.paint3D || e.button !== 0) return;
+  if (e.button !== 0) return;
+  if (((e.ctrlKey || e.metaKey) || (S3.paint3D && S.tool === 'zone')) && tsHasCuts()) { const tz = hit3D(e); if (tz) { zonePick(tz[0], tz[1]); return; } }
+  if (!S3.paint3D) return;
   const t = hit3D(e); if (!t) return;
   c3d.setPointerCapture(e.pointerId);
   if (S.tool === 'picker' || e.altKey) { pickAt(t[0], t[1]); return; }
@@ -2484,6 +2830,7 @@ function syncBrushUI() {
   $('#pbSize').classList.toggle('off', !B.pSize); $('#pbOpac').classList.toggle('off', !B.pOpac);
   PLUT.size = curveLUT(B.pSizeCurve); PLUT.opac = curveLUT(B.pOpacCurve); nmSyncUI(); for (const c of curveEds) c.draw();
   updateBrushWinPrev();
+  if (QP && QP.open) qpDraw();
 }
 const PRESETS = [
   { name: 'Rond dur', tip: 'round', hardness: 0.9, flow: 1, opacity: 1, spacing: 0.08, pSize: true, pOpac: false, sizeJit: 0, angleJit: 0, scatter: 0, opacJit: 0, follow: false, roundness: 1 },
@@ -2881,6 +3228,7 @@ function drawPicker() {
   const hex = pickerHex(); $('#curSw').style.background = hex;
   if (document.activeElement !== $('#hexIn')) $('#hexIn').value = hex;
   $('#nativeCol').value = hex;
+  if (QP && QP.open) qpDraw();
 }
 function pickerChanged() { CH[P.target].value = pickerHex(); drawPicker(); renderChannels(); }
 function dragOn(canvasEl, fn) {
@@ -2897,6 +3245,185 @@ function addRecent(hex) {
 function renderRecents() {
   const r = $('#recents'); r.innerHTML = '';
   for (const c of recents) r.append(el('div', { style: `background:${c}`, title: c, onclick: () => { pickerFromHex(c); pickerChanged(); } }));
+}
+/* ---- palette rapide sous la souris (Maj+Tab · iPad : appui long d'un doigt) ---- */
+var QP = null;
+let qpMouse = [innerWidth / 2, innerHeight / 2], qpLP = null;
+const QP_SMAX = 1000;
+function qpInit() {
+  let st = {}; try { st = JSON.parse(localStorage.getItem('pm_qp') || '{}'); } catch (_) {}
+  const wheel = el('canvas', { class: 'qpWheel' });
+  const sNew = el('div', { class: 'qpSw', title: 'Couleur actuelle' });
+  const sOld = el('div', { class: 'qpSw old', title: 'Couleur avant ouverture — clic pour la reprendre' });
+  const tgt = el('span', { class: 'qpTgt' });
+  const pin = el('button', { class: 'ghost', title: 'Épingler : la palette reste ouverte (sinon elle se ferme quand la souris s\'éloigne ou au clic à côté)' }, '📌');
+  const x = el('button', { class: 'ghost', title: 'Fermer (Échap ou Maj+Tab)' }, '✕');
+  const head = el('div', { class: 'qpHead' }, el('span', {}, 'Couleur'), tgt, el('span', { class: 'grow' }), pin, x);
+  const rows = el('div', { class: 'qpRows' }), rec = el('div', { class: 'qpRec' });
+  const box = el('div', { id: 'qp' }, head, el('div', { class: 'qpTop' }, wheel, el('div', { class: 'qpSide' }, sNew, sOld)), rows, rec);
+  const ring = el('div', { id: 'qpRing' });
+  document.body.append(box, ring);
+  QP = { el: box, wheel, sNew, sOld, tgt, pin, rows, rec, ring, open: false, pinned: !!st.pinned, pos: st.pos || null, drag: null, prev: '#000000', at: [0, 0], sl: [], ringT: 0 };
+  pin.classList.toggle('on', QP.pinned);
+  pin.onclick = () => { QP.pinned = !QP.pinned; pin.classList.toggle('on', QP.pinned); qpSave(); };
+  x.onclick = qpClose;
+  sOld.onclick = () => { pickerFromHex(QP.prev); pickerChanged(); };
+  // déplacer la palette par son en-tête
+  head.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    e.preventDefault(); head.setPointerCapture(e.pointerId);
+    const r = box.getBoundingClientRect(); QP.drag = { mv: true, dx: e.clientX - r.left, dy: e.clientY - r.top };
+  });
+  head.addEventListener('pointermove', e => {
+    const d = QP.drag; if (!d || !d.mv) return;
+    qpPlace(e.clientX - d.dx, e.clientY - d.dy);
+  });
+  const hup = () => { if (QP.drag && QP.drag.mv) { QP.drag = null; const r = box.getBoundingClientRect(); QP.pos = [r.left, r.top]; qpSave(); } };
+  head.addEventListener('pointerup', hup); head.addEventListener('pointercancel', hup);
+  // roue : anneau = teinte, carré = saturation / valeur
+  wheel.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    const p = qpLocal(e), { R, ri, half } = qpGeom(), dist = Math.hypot(p[0] - R, p[1] - R);
+    const inSq = Math.abs(p[0] - R) <= half + 6 && Math.abs(p[1] - R) <= half + 6;
+    const mode = inSq ? 'sv' : dist >= ri - 10 ? 'h' : 'sv';
+    wheel.setPointerCapture(e.pointerId); QP.drag = mode; qpWheelAt(p, mode);
+  });
+  wheel.addEventListener('pointermove', e => { if (QP.drag === 'h' || QP.drag === 'sv') qpWheelAt(qpLocal(e), QP.drag); });
+  const wup = () => { if (QP.drag === 'h' || QP.drag === 'sv') QP.drag = null; };
+  wheel.addEventListener('pointerup', wup); wheel.addEventListener('pointercancel', wup);
+  wheel.addEventListener('wheel', e => { e.preventDefault(); P.h = mod(P.h + (e.deltaY < 0 ? 3 : -3), 360); pickerChanged(); }, { passive: false });
+}
+function qpSave() { try { localStorage.setItem('pm_qp', JSON.stringify({ pinned: QP.pinned, pos: QP.pos })); } catch (_) {} }
+function qpLocal(e) { const r = QP.wheel.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+function qpGeom() { const W = QP.wheel.clientWidth || 188, R = W / 2, ro = R - 1, ri = R - Math.round(W * 0.11); return { W, R, ro, ri, half: ri * 0.68 }; }
+function qpWheelAt(p, mode) {
+  const { R, half } = qpGeom();
+  if (mode === 'h') P.h = mod(Math.atan2(p[1] - R, p[0] - R) * 180 / Math.PI + 90, 360);
+  else { P.s = clamp((p[0] - (R - half)) / (2 * half), 0, 1); P.v = 1 - clamp((p[1] - (R - half)) / (2 * half), 0, 1); }
+  pickerChanged();
+}
+function qpHex(h, s, v) { return rgbToHex(...hsvToRgb(h, s, v)); }
+function qpDrawWheel() {
+  const c = QP.wheel, d = Math.min(window.devicePixelRatio || 1, 3), { W, R, ro, ri, half } = qpGeom(), px = Math.round(W * d);
+  if (c.width !== px) { c.width = px; c.height = px; }
+  const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, W);
+  if (g.createConicGradient) {
+    const cg = g.createConicGradient(-Math.PI / 2, R, R); for (let i = 0; i <= 12; i++) cg.addColorStop(i / 12, `hsl(${i * 30},100%,50%)`);
+    g.fillStyle = cg; g.beginPath(); g.arc(R, R, ro, 0, Math.PI * 2); g.arc(R, R, ri, 0, Math.PI * 2, true); g.fill();
+  } else for (let a = 0; a < 360; a += 2) {
+    const a0 = (a - 91) * Math.PI / 180, a1 = (a - 88) * Math.PI / 180;
+    g.fillStyle = `hsl(${a},100%,50%)`; g.beginPath(); g.arc(R, R, ro, a0, a1); g.arc(R, R, ri, a1, a0, true); g.fill();
+  }
+  const x0 = R - half, y0 = R - half, s = half * 2;
+  g.fillStyle = `hsl(${P.h},100%,50%)`; g.fillRect(x0, y0, s, s);
+  let gr = g.createLinearGradient(x0, 0, x0 + s, 0); gr.addColorStop(0, '#fff'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x0, y0, s, s);
+  gr = g.createLinearGradient(0, y0, 0, y0 + s); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, '#000'); g.fillStyle = gr; g.fillRect(x0, y0, s, s);
+  const mark = (x, y, r) => { g.lineWidth = 3.5; g.strokeStyle = 'rgba(0,0,0,.75)'; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); };
+  const a = (P.h - 90) * Math.PI / 180, rm = (ro + ri) / 2;
+  mark(R + Math.cos(a) * rm, R + Math.sin(a) * rm, (ro - ri) / 2 - 1.5);
+  mark(x0 + P.s * s, y0 + (1 - P.v) * s, 6);
+}
+function qpSlider(o) {
+  const th = el('div', { class: 'qpThumb' }), tr = el('div', { class: 'qpTrack' }, th), val = el('span', { class: 'qpVal' });
+  const row = el('div', { class: 'qpRow', title: o.title || '' }, el('label', {}, o.label), tr, val);
+  const at = e => { const r = tr.getBoundingClientRect(); o.set(clamp((e.clientX - r.left) / r.width, 0, 1)); };
+  tr.addEventListener('pointerdown', e => { e.preventDefault(); tr.setPointerCapture(e.pointerId); QP.drag = o.key; if (o.key === 'size') qpRing(true); at(e); });
+  tr.addEventListener('pointermove', e => { if (QP.drag === o.key) at(e); });
+  const up = () => { if (QP.drag === o.key) { QP.drag = null; if (o.key === 'size') qpRing(false); } };
+  tr.addEventListener('pointerup', up); tr.addEventListener('pointercancel', up);
+  row.addEventListener('wheel', e => {
+    e.preventDefault(); o.set(clamp(o.get() + (e.deltaY < 0 ? 1 : -1) * (o.wstep || 0.01), 0, 1));
+    if (o.key === 'size') { qpRing(true); clearTimeout(QP.ringT); QP.ringT = setTimeout(() => qpRing(false), 700); }
+  }, { passive: false });
+  o.sync = () => { th.style.left = (clamp(o.get(), 0, 1) * 100) + '%'; tr.style.background = o.bg(); val.textContent = o.txt(); };
+  return row;
+}
+function qpBrush() { need2D = true; needCur = true; qpDraw(); if (!QP.raf) QP.raf = requestAnimationFrame(() => { QP.raf = 0; syncBrushUI(); }); }
+function qpBuildRows() {
+  const pc = n => Math.round(n * 100) + ' %', lnM = Math.log(QP_SMAX);
+  const defs = [
+    { key: 'h', label: 'Teinte', get: () => P.h / 360, set: t => { P.h = Math.min(t * 360, 359.9); pickerChanged(); }, wstep: 1 / 120,
+      bg: () => `linear-gradient(90deg,${[0, 60, 120, 180, 240, 300, 360].map(h => `hsl(${h},100%,50%)`).join(',')})`, txt: () => Math.round(P.h) + '°' },
+    { key: 's', label: 'Saturation', get: () => P.s, set: t => { P.s = t; pickerChanged(); },
+      bg: () => `linear-gradient(90deg,${qpHex(P.h, 0, P.v)},${qpHex(P.h, 1, P.v)})`, txt: () => pc(P.s) },
+    { key: 'v', label: 'Valeur', get: () => P.v, set: t => { P.v = t; pickerChanged(); },
+      bg: () => `linear-gradient(90deg,#000,${qpHex(P.h, P.s, 1)})`, txt: () => pc(P.v) },
+    { sep: true },
+    { key: 'op', label: 'Opacité', title: 'Touches 1 … 0', get: () => B.opacity, set: t => { B.opacity = Math.round(t * 100) / 100; qpBrush(); },
+      bg: () => { const [r, g, b] = hsvToRgb(P.h, P.s, P.v).map(Math.round); return `linear-gradient(90deg,rgba(${r},${g},${b},0),rgb(${r},${g},${b})),repeating-conic-gradient(#5a5a5a 0 25%,#383838 0 50%) 0 0/8px 8px`; }, txt: () => pc(B.opacity) },
+    { key: 'size', label: 'Taille', title: 'Touches [ et ]', wstep: 0.02, get: () => Math.log(Math.max(1, B.size)) / lnM, set: t => { B.size = clamp(Math.round(Math.exp(t * lnM)), 1, QP_SMAX); qpBrush(); qpRingPos(); },
+      bg: () => 'linear-gradient(90deg,#2c2f37,#565b68)', txt: () => B.size + ' px' },
+  ];
+  // canaux gris peints (roughness, metal…) : leur valeur à portée de main aussi
+  const grays = ORDER.filter(id => CH[id].type === 'gray' && CH[id].paint);
+  if (grays.length) defs.push({ sep: true });
+  for (const id of grays) {
+    const ch = CH[id];
+    defs.push({ key: 'g:' + id, label: ch.name, get: () => ch.value, set: t => { ch.value = Math.round(t * 255) / 255; renderChannels(); qpDraw(); },
+      bg: () => 'linear-gradient(90deg,#000,#fff)', txt: () => String(Math.round(ch.value * 255)) });
+  }
+  QP.rows.innerHTML = ''; QP.sl = [];
+  for (const d of defs) { if (d.sep) { QP.rows.append(el('div', { class: 'qpSep' })); continue; } QP.rows.append(qpSlider(d)); QP.sl.push(d); }
+}
+function qpBuildRecents() {
+  QP.rec.innerHTML = '';
+  for (const c of recents.slice(0, 10)) QP.rec.append(el('div', { style: `background:${c}`, title: c, onclick: () => { pickerFromHex(c); pickerChanged(); } }));
+  QP.rec.style.display = recents.length ? '' : 'none';
+}
+function qpDraw() {
+  if (!QP || !QP.open) return;
+  qpDrawWheel();
+  QP.sNew.style.background = pickerHex(); QP.sOld.style.background = QP.prev;
+  QP.tgt.textContent = '· ' + CH[P.target].name;
+  for (const d of QP.sl) d.sync();
+  if (QP.ring.style.display === 'block') qpRingPos();
+}
+function qpPlace(left, top) {
+  const r = QP.el.getBoundingClientRect();
+  QP.el.style.left = clamp(left, 6, Math.max(6, innerWidth - r.width - 6)) + 'px';
+  QP.el.style.top = clamp(top, 6, Math.max(6, innerHeight - r.height - 6)) + 'px';
+}
+function qpOpen(x, y) {
+  if (!QP) qpInit();
+  QP.prev = pickerHex(); QP.at = [x, y]; QP.drag = null;
+  qpBuildRows(); qpBuildRecents();
+  QP.el.style.left = '0px'; QP.el.style.top = '0px';
+  QP.el.classList.add('open'); QP.open = true; qpDraw();
+  if (QP.pinned && QP.pos) qpPlace(QP.pos[0], QP.pos[1]);
+  else { // le centre de la roue tombe pile sous le curseur
+    const r = QP.el.getBoundingClientRect(), w = QP.wheel.getBoundingClientRect();
+    qpPlace(x - (w.left - r.left) - w.width / 2, y - (w.top - r.top) - w.height / 2);
+  }
+}
+function qpClose() { if (!QP || !QP.open) return; QP.open = false; QP.drag = null; QP.el.classList.remove('open'); qpRing(false); needCur = true; }
+function qpToggle() { if (QP && QP.open) qpClose(); else qpOpen(qpMouse[0], qpMouse[1]); }
+// cercle à la taille réelle du brush (zoom 2D) pendant le réglage
+function qpRing(on) { if (!QP) return; QP.ring.style.display = on ? 'block' : 'none'; if (on) qpRingPos(); }
+function qpRingPos() { const d = Math.max(2, B.size * V.zoom); Object.assign(QP.ring.style, { left: QP.at[0] + 'px', top: QP.at[1] + 'px', width: d + 'px', height: d + 'px' }); }
+window.addEventListener('pointermove', e => {
+  qpMouse = [e.clientX, e.clientY];
+  if (qpLP && e.pointerId === qpLP.id && Math.hypot(e.clientX - qpLP.x, e.clientY - qpLP.y) > 12) { clearTimeout(qpLP.t); qpLP = null; }
+  if (!QP || !QP.open || QP.pinned || QP.drag || e.pointerType !== 'mouse') return;
+  const r = QP.el.getBoundingClientRect();
+  const dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right), dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom);
+  if (Math.hypot(dx, dy) > 70) qpClose();
+}, { capture: true, passive: true });
+// clic à côté : ferme la palette sans peindre
+window.addEventListener('pointerdown', e => {
+  if (!QP || !QP.open || QP.pinned || QP.el.contains(e.target)) return;
+  qpClose(); e.stopPropagation(); e.preventDefault();
+}, true);
+for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, e => { if (qpLP && e.pointerId === qpLP.id) { clearTimeout(qpLP.t); qpLP = null; } }, true);
+// iPad avec stylet : appui long d'un doigt sur la toile
+function qpLongPress(e) {
+  if (qpLP) clearTimeout(qpLP.t);
+  if (S.tool === 'cut') return;
+  const id = e.pointerId, x = e.clientX, y = e.clientY;
+  qpLP = { id, x, y, t: setTimeout(() => {
+    qpLP = null;
+    if (touches.size !== 1 || stroke) return;
+    panning = null; qpOpen(x, y);
+  }, 480) };
 }
 function updatePickerUI() {
   $('#ptarget').innerHTML = `cible : <b>${CH[P.target].name}</b>`;
@@ -2958,20 +3485,25 @@ function invertBrush() {
 }
 
 /* ---- tools ---- */
+let lastPaintTool = 'brush';
+const zHold = { on: false, t: 0, prev: 'brush', picked: false };
 function setTool(t) {
   S.tool = t;
+  if (['brush', 'eraser', 'smudge', 'blur'].includes(t)) lastPaintTool = t;
   document.querySelectorAll('.tool[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
-  updateStatus(); need2D = true;
+  updateStatus(); need2D = true; needCur = true;
+  if (typeof tsUI === 'function' && $('#tsBarCut')) tsUI();
 }
 document.querySelectorAll('.tool[data-tool]').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
 $('#tFill').addEventListener('click', fillChannels);
 $('#tSwapView').addEventListener('click', () => setView(ORDER[(ORDER.indexOf(S.viewCh) + 1) % ORDER.length]));
 
 function updateStatus() {
-  const names = { brush: 'Pinceau', eraser: 'Gomme', smudge: 'Estompe', blur: 'Flou', picker: 'Pipette' };
+  const names = { brush: 'Pinceau', eraser: 'Gomme', smudge: 'Estompe', blur: 'Flou', picker: 'Pipette', cut: 'Découpe', zone: 'Zone' };
   $('#stDoc').innerHTML = `<b>${S.name}</b> · ${S.W} × ${S.H}`;
   const pts = paintTargets().map(c => c.name).join(' + ') || '—';
-  $('#stTool').innerHTML = `${names[S.tool]} → <b>${pts}</b>`;
+  const zz = typeof tsZone === 'function' ? tsZone() : null;
+  $('#stTool').innerHTML = `${names[S.tool]} → <b>${pts}</b>` + (zz ? ` · <b style="color:var(--acc)">zone ${zz.w}×${zz.h}</b>` : '');
   const mb = Math.round(S.W * S.H * 4 * ORDER.length / 1048576);
   $('#stMem').textContent = `~${mb} Mo de canaux · ${undoStack.length} annulations`;
 }
@@ -3020,6 +3552,10 @@ const PROJ_TYPES = {
   albnorm: { label: 'Albedo en couleurs de normale', bg: '#8080ff', paint: ['color'], view: 'color', v2: 'map', v3: 'colnorm',
     brush: { nm: true, nmTarget: 'albedoRaw', nmMode: 'flat', nmDir: 'random', nmBlend: 'replace', nmTilt: 35, nmTiltJit: 0.3, nmSnap: 0.3, wet: false },
     note: 'Peint des couleurs de normale dans la Base Color (fond bleu-violet neutre). Vue 2D : la map Base Color ; vue 3D : la Base Color lue comme normal map.' },
+  trim: { label: 'Trim sheet', bg: '#808080', paint: ['color'], view: 'color', v2: 'map', v3: 'final',
+    brush: { nm: false, wet: false },
+    after: () => { TS.show = true; tsChanged(); setTool('cut'); const sec = $('#secTS'); if (sec) sec.classList.remove('folded'); },
+    note: 'Découpe la texture en bandes puis en zones (outil Découpe, K), puis isole une zone (outil Zone, Z) pour peindre dedans sans déborder.' },
   albedo: { label: 'Albedo hand-painted', bg: '#808080', paint: ['color'], view: 'color', v2: 'map', v3: 'final',
     brush: { nm: false, wet: false },
     note: 'Couleur classique dans la Base Color. Vue 2D : la map, vue 3D : rendu final.' },
@@ -3029,6 +3565,7 @@ function applyProjectPreset(key, opt = {}) {
   const t = PROJ_TYPES[key]; projType = t ? key : ''; $('#projSel').value = projType;
   if (!t) return;
   if (opt.channels !== false) for (const id of ORDER) CH[id].paint = t.paint.includes(id);
+  if (t.after && opt.brush !== false) t.after();
   if (opt.brush !== false) { Object.assign(B, JSON.parse(JSON.stringify(t.brush))); syncBrushUI(); }
   S.viewCh = t.view; setView2D(t.v2);
   S3.view = t.v3; $('#view3Sel').value = t.v3; applyMaterial();
@@ -3081,8 +3618,10 @@ function dlgHelp() {
     ...k('B', 'Pinceau'), ...k('E', 'Gomme (revient à la valeur de fond)'), ...k('S', 'Estompe'), ...k('R', 'Flou'), ...k('I', 'Pipette (ou Alt maintenu)'),
     ...k('G', 'Remplir les canaux cochés'), ...k('[ ]', 'Taille du brush'), ...k('Maj+[ Maj+]', 'Dureté'), ...k('1 … 9 0', 'Opacité 10 … 90 %, 100 %'),
     ...k('Ctrl+Z', 'Annuler'), ...k('Ctrl+Y Ctrl+Maj+Z', 'Rétablir'), ...k('Espace', 'Déplacer la vue (maintenir)'), ...k('F', 'Recadrer'),
-    ...k('T', 'Vue tuilée on/off'), ...k('C', 'Canal suivant en 2D'), ...k('P', 'Peindre en 3D on/off'), ...k('Tab', 'Masquer les panneaux'),
-    ...k('Ctrl+S', 'Enregistrer le projet'), ...k('Ctrl+O', 'Ouvrir'), ...k('Ctrl+E', 'Exporter'), ...k('Ctrl+N', 'Nouveau')),
+    ...k('T', 'Vue tuilée on/off'), ...k('C', 'Canal suivant en 2D'), ...k('P', 'Peindre en 3D on/off'), ...k('Tab', 'Masquer les panneaux'), ...k('²', 'Mode épuré'),
+    ...k('Ctrl+S', 'Enregistrer le projet'), ...k('Ctrl+O', 'Ouvrir'), ...k('Ctrl+E', 'Exporter'), ...k('Ctrl+N', 'Nouveau'), ...k('Maj+Tab', 'Palette rapide sous la souris : roue, teinte / saturation / valeur, opacité, taille (iPad : appui long d\'un doigt)'),
+    ...k('K', 'Découpe trim sheet (Maj+clic = coupe verticale)'), ...k('Entrée', 'Valider la découpe'),
+    ...k('Ctrl+clic', 'Isoler la zone cliquée, avec n\'importe quel outil (2D ou 3D)'), ...k('Z', 'Maintenir + clic : isoler une zone puis revenir à l\'outil'), ...k('Échap', 'Libérer la zone')),
     [{ label: 'OK', primary: true }]);
 }
 
@@ -3496,7 +4035,7 @@ function dlgToNormal() {
 async function projectBlob() {
   const chans = [];
   for (const id of ORDER) { const ch = CH[id]; chans.push({ id, value: ch.value, def: ch.def, paint: ch.paint, png: await blobToDataURL(await canvasToBlob(ch.canvas)) }); }
-  const data = { app: 'PaintMe', version: 1, projType, name: S.name, W: S.W, H: S.H, wrapX: S.wrapX, wrapY: S.wrapY, brush: S.brush, recents, s3: { repeatX: S3.repeatX, repeatY: S3.repeatY, bump: S3.bump }, trim: Object.fromEntries(TRIM_SAVE_KEYS.map(k => [k, TRIM[k]])), channels: chans, layers: await layersData() };
+  const data = { app: 'PaintMe', version: 1, projType, zones: { show: TS.show, snap: TS.snap, tree: TS.tree, selPt: TS.selPt }, name: S.name, W: S.W, H: S.H, wrapX: S.wrapX, wrapY: S.wrapY, brush: S.brush, recents, s3: { repeatX: S3.repeatX, repeatY: S3.repeatY, bump: S3.bump }, trim: Object.fromEntries(TRIM_SAVE_KEYS.map(k => [k, TRIM[k]])), channels: chans, layers: await layersData() };
   return new Blob([JSON.stringify(data)], { type: 'application/json' });
 }
 async function saveProject(saveAs = false) {
@@ -3525,6 +4064,9 @@ async function openProject(file) {
     initLayers(); if (data.layers) await loadLayers(data.layers);
     S.wrapX = data.wrapX ?? true; S.wrapY = data.wrapY ?? true; $('#wrapX').checked = S.wrapX; $('#wrapY').checked = S.wrapY;
     if (data.brush) Object.assign(S.brush, data.brush);
+    TS.show = false; TS.tree = null; TS.selPt = null;
+    if (data.zones) { const zd = JSON.parse(JSON.stringify(data.zones)); TS.show = !!zd.show; TS.snap = zd.snap ?? 16; TS.selPt = zd.selPt || null; TS.tree = zd.tree || (zd.ys ? tsFromBands(zd.ys, zd.xs) : null); }
+    tsUI();
     applyProjectPreset(PROJ_TYPES[data.projType] ? data.projType : '', { brush: false, channels: false, silent: true });
     if (data.s3) Object.assign(S3, data.s3);
     if (data.trim) { Object.assign(TRIM, data.trim); if (TRIM.on) { buildTrimScene(); renderTrimWin(); } }
@@ -3560,6 +4102,9 @@ $('#wrapX').onchange = e => S.wrapX = e.target.checked; $('#wrapY').onchange = e
 $('#unlit').onchange = e => { S3.unlit = e.target.checked; applyMaterial(); };
 $('#alphaCut').onchange = e => { S3.alphaCut = e.target.checked; applyMaterial(); };
 $('#showGrid').onchange = e => grid.visible = e.target.checked;
+try { const v = localStorage.getItem('pm_live3D'); if (v != null) S3.live = v === '1'; } catch (_) {}
+$('#live3D').checked = S3.live;
+$('#live3D').onchange = e => { S3.live = e.target.checked; try { localStorage.setItem('pm_live3D', S3.live ? '1' : '0'); } catch (_) {} };
 $('#view3Sel').onchange = e => { S3.view = e.target.value; applyMaterial(); };
 $('#meshSel').onchange = e => { if (TRIM.on) trimEnable(false, true); setMesh(e.target.value); };
 $('#bModel').onclick = async () => { const f = await pickFile('.glb,.gltf,.obj,.fbx'); if (f) loadModel(f); };
@@ -3712,6 +4257,7 @@ window.addEventListener('drop', async e => {
 
 /* ---- keyboard ---- */
 window.addEventListener('keydown', e => {
+  if (e.key === 'Control' || e.key === 'Meta') { V.ctrl = true; needCur = true; }
   const tag = (e.target.tagName || '').toLowerCase();
   const typing = (tag === 'input' && !['range', 'checkbox', 'color'].includes(e.target.type)) || tag === 'select' || tag === 'textarea';
   if (e.key === 'Alt') { altDown = true; e.preventDefault(); need2D = true; c2d.style.cursor = 'copy'; }
@@ -3727,7 +4273,8 @@ window.addEventListener('keydown', e => {
     return;
   }
   if (e.code === 'Space') { if (!spaceDown) { spaceDown = true; c2d.style.cursor = 'grab'; } e.preventDefault(); return; }
-  if (e.key === 'Tab') { e.preventDefault(); if (e.shiftKey) toggleSimple(); else togglePanels(); return; }
+  if (e.key === 'Tab') { e.preventDefault(); if (e.shiftKey) qpToggle(); else togglePanels(); return; }
+  if (e.code === 'Backquote' || e.key === '²') { e.preventDefault(); toggleSimple(); return; }
   if (e.code === 'BracketLeft' || e.code === 'BracketRight' || k === '[' || k === ']') {
     const up = e.code === 'BracketRight' || k === ']';
     if (e.shiftKey) { B.hardness = clamp(B.hardness + (up ? 0.1 : -0.1), 0, 1); buildTip(); }
@@ -3735,12 +4282,16 @@ window.addEventListener('keydown', e => {
     syncBrushUI(); need2D = true; return;
   }
   if (/^[0-9]$/.test(e.key)) { B.opacity = e.key === '0' ? 1 : +e.key / 10; syncBrushUI(); toast('Opacité ' + Math.round(B.opacity * 100) + ' %', 700); return; }
-  if (e.key === 'Enter') { openBrushWin(); return; }
+  if ((e.key === 'Escape' || e.key === 'Enter') && QP && QP.open) { qpClose(); return; }
+  if (e.key === 'Enter') { if (S.tool === 'cut') tsValidate(); else openBrushWin(); return; }
   if (e.key === 'Escape' && $('#brushWin').classList.contains('open')) { openBrushWin(false); return; }
+  if (e.key === 'Escape' && TS.selPt) { tsFree(); return; }
+  if (e.key === 'Shift' && S.tool === 'cut') { V.shift = true; needCur = true; }
   if (k === 'l' && !e.ctrlKey && !e.metaKey) { setView2D(L2.mode === 'lit' ? 'map' : 'lit'); toast('Vue 2D : ' + (L2.mode === 'lit' ? 'rendu final' : 'map ' + CH[S.viewCh].name), 900); return; }
   if (k === 'n' && !e.ctrlKey && !e.metaKey) { B.nm = !B.nm; nmSyncUI(); toast('Peinture de normales ' + (B.nm ? 'activée' : 'désactivée'), 900); return; }
   if (k === 'w' && !e.ctrlKey && !e.metaKey) { B.wet = !B.wet; $('#wetOn').checked = B.wet; toast('Mélange ' + (B.wet ? 'activé' : 'désactivé'), 900); return; }
-  const map = { b: 'brush', e: 'eraser', s: 'smudge', r: 'blur', i: 'picker' };
+  if (k === 'z') { if (!e.repeat && S.tool !== 'zone') { zHold.on = true; zHold.t = performance.now(); zHold.prev = S.tool; zHold.picked = false; setTool('zone'); V.ctrl = false; } return; }
+  const map = { b: 'brush', e: 'eraser', s: 'smudge', r: 'blur', i: 'picker', k: 'cut' };
   if (map[k]) { setTool(map[k]); return; }
   if (k === 'g') fillChannels();
   else if (k === 'f') fitView();
@@ -3753,6 +4304,9 @@ window.addEventListener('keydown', e => {
   else if (e.key === '?' || k === 'h') dlgHelp();
 });
 window.addEventListener('keyup', e => {
+  if (e.key === 'Control' || e.key === 'Meta') { V.ctrl = false; needCur = true; }
+  if (e.key.toLowerCase() === 'z' && zHold.on) { zHold.on = false; if (S.tool === 'zone' && !zHold.picked && performance.now() - zHold.t > 300) setTool(zHold.prev === 'cut' ? 'cut' : lastPaintTool); }
+  if (e.key === 'Shift') { V.shift = false; needCur = true; }
   if (e.code === 'Space') { spaceDown = false; c2d.style.cursor = 'crosshair'; }
   if (e.key === 'Alt') { altDown = false; c2d.style.cursor = 'crosshair'; need2D = true; }
 });
@@ -4190,6 +4744,7 @@ createDoc(2048, 2048, 'texture');
 buildTip(); syncBrushUI();
 renderChannels(); pickerFromHex(CH.color.value); updatePickerUI();
 setMesh('plane'); setPaint3D(false);
+initTS();
 initPanels();
 { const d = cam.position.distanceTo(controls.target); cam.position.set(0.35, 0.3, 1).normalize().multiplyScalar(d); controls.update(); need3D = true; } // plan vu presque de face
 setLayout('23');
