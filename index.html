@@ -238,6 +238,8 @@ footer b{color:var(--text);font-weight:600}
 .qpRec div{aspect-ratio:1;border-radius:3px;cursor:pointer;border:1px solid rgba(255,255,255,.08)}
 #qpRing{position:fixed;z-index:61;pointer-events:none;border-radius:50%;border:1.5px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.7),inset 0 0 0 1px rgba(0,0,0,.7);display:none;transform:translate(-50%,-50%)}
 @media (pointer:coarse){ #qp{width:292px} .qpWheel{width:222px;height:222px} .qpTrack{height:22px;border-radius:11px} .qpThumb{width:14px;height:28px;margin:-14px 0 0 -7px} .qpRow{margin-top:11px} .qpHead button{width:30px;height:30px} }
+#stVer{opacity:.7}
+#updBar{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--acc);border-radius:10px;padding:8px 10px 8px 14px;box-shadow:0 10px 30px rgba(0,0,0,.5);font-size:13px}
 </style>
 <script type="importmap">
 {"imports":{
@@ -524,6 +526,7 @@ body.simple.pinLayers #secLayers .note{display:none}
     <span class="grow"></span>
     <span id="stAuto" title="Sauvegarde automatique — clic pour les réglages"></span>
     <span id="stMem"></span>
+    <span id="stVer" title="Version de PaintMe"></span>
   </footer>
 </div>
 <div id="simpleBar">
@@ -623,7 +626,7 @@ const ORDER = CH_DEFS.map(d => d.id);
 const CH = {};
 for (const d of CH_DEFS) CH[d.id] = { ...d };
 let CH_VER = 0;
-for (const id in CH) { let td = false; Object.defineProperty(CH[id], 'texDirty', { get: () => td, set: v => { td = v; if (v) { CH_VER++; if (!CH[id]._part) CH[id].dFull = true; } }, configurable: true }); }
+for (const id in CH) { let td = false; Object.defineProperty(CH[id], 'texDirty', { get: () => td, set: v => { td = v; if (v) { CH_VER++; if (!CH[id]._part) { const c = CH[id]; c.f2 = c.f3 = true; c.d2 = c.d3 = null; } } }, configurable: true }); }
 
 const S = {
   W: 1024, H: 1024, name: 'texture',
@@ -915,7 +918,8 @@ function endEdit(ed, label) {
   if (!ed.bbox) return;
   const { x0, y0, x1, y1 } = ed.bbox; const w = x1 - x0, h = y1 - y0;
   if (w <= 0 || h <= 0) return;
-  const items = ed.chs.map(ch => ({ ch, before: cropCPU(ch.snap, x0, y0, w, h), after: cropCPU(ch.canvas, x0, y0, w, h) }));
+  const items = ed.chs.map(ch => ({ ch, before: crop(ch.snap, x0, y0, w, h), after: crop(ch.canvas, x0, y0, w, h) }));
+  for (const it of items) CPUQ.push([it, 'before'], [it, 'after']);
   const step = { x: x0, y: y0, w, h, items, label, bytes: w * h * 8 * items.length };
   undoStack.push(step); undoBytes += step.bytes;
   for (const s of redoStack) undoBytes -= s.bytes; redoStack.length = 0;
@@ -925,7 +929,7 @@ function endEdit(ed, label) {
 function applyStep(step, which) {
   for (const it of step.items) {
     const c = it.ch.ctx; c.clearRect(step.x, step.y, step.w, step.h); c.drawImage(it[which], step.x, step.y);
-    it.ch.texDirty = true; if (it.ch.layer) compRect(it.ch.id, step.x, step.y, step.w, step.h);
+    if (it.ch.layer) compRect(it.ch.id, step.x, step.y, step.w, step.h); else if (CH[it.ch.id] === it.ch) texMark(it.ch, step.x, step.y, step.x + step.w, step.y + step.h); else it.ch.texDirty = true;
   }
   need2D = true; texForce = true; dirtyDoc = autoDirty = true;
 }
@@ -1955,7 +1959,7 @@ function draw2D() {
   if (c2d.width !== cw || c2d.height !== chh) { c2d.width = cw; c2d.height = chh; }
   const g = x2d;
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
-  const lit = L2.on && L2.r && CH.color.tex;
+  const lit = L2.gl && L2.r && CH[S.viewCh].tex && CH.color.tex;
   if (lit) g.clearRect(0, 0, cw, chh); else { g.fillStyle = '#101114'; g.fillRect(0, 0, cw, chh); }
   const ch = CH[S.viewCh];
   const z = V.zoom * dpr, tw = S.W * z, th = S.H * z, ox = V.ox * dpr, oy = V.oy * dpr;
@@ -1967,7 +1971,7 @@ function draw2D() {
     if ((i1 - i0 + 1) * (j1 - j0 + 1) > 400) { i0 = j0 = -2; i1 = j1 = 2; }
   }
   if (lit) {
-    const key = [cw, chh, ox, oy, tw, th, i0, i1, j0, j1].join();
+    const key = [cw, chh, ox, oy, tw, th, i0, i1, j0, j1, L2.mode, S.viewCh, V.zoom >= 2].join();
     if (key !== L2.key || L2.dirty) { lit2DRender(cw, chh, ox, oy, tw, th, i0, i1, j0, j1); L2.key = key; L2.dirty = false; }
   } else {
   // drop shadow for the main tile
@@ -2280,7 +2284,6 @@ c2d.addEventListener('pointermove', e => {
   if (stroke && !stroke.from3D) {
     const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
     for (const ce of (evs.length ? evs : [e])) { const [a, b] = evPos(ce); const [u, v] = screenToTex(a, b); strokeTo(u, v, evPressure(ce)); }
-    flush();
   }
   needCur = true;
 });
@@ -2353,12 +2356,12 @@ const litMat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, side
 const unlitMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
 
 /* ---- vue 2D éclairée : même matériau et même lumière que la 3D, rendue à la taille de l'écran ---- */
-const L2 = { on: false, mode: 'map', r: null, scene: null, cam: null, mesh: null, light: null, key: '', dirty: true, white: null, cn: null, cnTex: null };
+const L2 = { gl: false, on: false, mode: 'map', r: null, scene: null, cam: null, mesh: null, light: null, key: '', dirty: true, white: null, cn: null, cnTex: null };
 try { L2.mode = localStorage.getItem('pm_2dView') || (localStorage.getItem('pm_2dLit') === '1' ? 'lit' : 'map'); } catch (_) {}
 function lit2DInit() {
   if (L2.r) return true;
   try {
-    const r = new THREE.WebGLRenderer({ canvas: $('#c2dLit'), antialias: true });
+    const r = new THREE.WebGLRenderer({ canvas: $('#c2dLit'), antialias: false });
     r.outputColorSpace = renderer.outputColorSpace; r.toneMapping = renderer.toneMapping;
     const sc = new THREE.Scene(); sc.background = new THREE.Color(0x101114);
     const pm = new THREE.PMREMGenerator(r); sc.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
@@ -2369,7 +2372,17 @@ function lit2DInit() {
     const both = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('#elif defined( USE_BUMPMAP )', '#endif\n#if defined( USE_BUMPMAP )')); };
     const white = new THREE.MeshStandardMaterial({ color: 0xcfcfcf, roughness: 0.55, metalness: 0, side: THREE.DoubleSide }); white.onBeforeCompile = both;
     const cn = new THREE.MeshStandardMaterial({ color: 0xcfcfcf, roughness: 0.55, metalness: 0, side: THREE.DoubleSide });
-    Object.assign(L2, { r, scene: sc, cam: new THREE.OrthographicCamera(0, 1, 0, -1, -10, 10), mesh, light: dl, white, cn });
+    // map d'un canal, valeurs brutes (comme le canvas 2D), pixels nets quand on zoome fort
+    const raw = new THREE.ShaderMaterial({
+      uniforms: { map: { value: null }, isRgb: { value: 1 }, size: { value: new THREE.Vector2(1, 1) }, nearest: { value: 0 } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; vec4 p = vec4(position, 1.0);\n#ifdef USE_INSTANCING\n p = instanceMatrix * p;\n#endif\n gl_Position = projectionMatrix * modelViewMatrix * p; }',
+      fragmentShader: `varying vec2 vUv; uniform sampler2D map; uniform float isRgb; uniform vec2 size; uniform float nearest;
+        vec3 toSrgb(vec3 c){ return mix(c * 12.92, 1.055 * pow(c, vec3(1.0/2.4)) - 0.055, step(0.0031308, c)); }
+        void main(){
+          vec3 c = nearest > 0.5 ? textureLod(map, (floor(vUv * size) + 0.5) / size, 0.0).rgb : texture2D(map, vUv).rgb;
+          gl_FragColor = vec4(isRgb > 0.5 ? toSrgb(c) : c, 1.0); }`,
+    });
+    Object.assign(L2, { r, scene: sc, cam: new THREE.OrthographicCamera(0, 1, 0, -1, -10, 10), mesh, light: dl, white, cn, raw });
     return true;
   } catch (e) { console.error(e); toast('Vue éclairée indisponible (WebGL)'); return false; }
 }
@@ -2387,7 +2400,10 @@ function lit2DRender(cw, chh, ox, oy, tw, th, i0, i1, j0, j1) {
   mesh.count = n; mesh.instanceMatrix.needsUpdate = true;
   // matériau selon la vue
   let mat = litMat;
-  if (L2.mode === 'white') {
+  if (L2.mode === 'map') {
+    mat = L2.raw; const ch = CH[S.viewCh], u = mat.uniforms;
+    u.map.value = ch.tex; u.isRgb.value = ch.type === 'rgb' && ch.id !== 'normal' ? 1 : 0; u.size.value.set(S.W, S.H); u.nearest.value = V.zoom >= 2 && r.capabilities.isWebGL2 ? 1 : 0;
+  } else if (L2.mode === 'white') {
     mat = L2.white; const bump = S3.bump > 0 ? CH.height.tex : null, k = !!bump;
     mat.normalMap = CH.normal.tex; mat.bumpMap = bump; mat.bumpScale = S3.bump; mat.envMapIntensity = S3.env;
     if (mat.userData.k !== k) { mat.userData.k = k; mat.needsUpdate = true; }
@@ -2422,9 +2438,11 @@ function colorNormalTex3() {
 }
 function setView2D(mode) {
   if (mode !== 'lit') mode = 'map'; // 2 vues : la map du canal, ou le rendu final
-  if (mode !== 'map' && !lit2DInit()) mode = 'map';
-  L2.mode = mode; L2.on = mode !== 'map';
-  $('#c2dLit').style.display = L2.on ? '' : 'none';
+  let gl = false; try { gl = localStorage.getItem('pm_gl2d') !== '0'; } catch (_) { gl = true; }
+  gl = (gl || mode !== 'map') && lit2DInit();
+  if (mode !== 'map' && !gl) mode = 'map';
+  L2.gl = gl; L2.mode = mode; L2.on = mode !== 'map';
+  $('#c2dLit').style.display = L2.gl ? '' : 'none';
   document.querySelectorAll('#seg2D button').forEach(b => b.classList.toggle('on', b.dataset.v === mode)); $('#viewSel').disabled = L2.on;
   L2.dirty = true; L2.key = ''; need2D = true;
   try { localStorage.setItem('pm_2dView', mode); } catch (_) {}
@@ -2480,7 +2498,7 @@ function applyMaterial() {
   if (current) current.traverse(o => { if (o.isMesh && !o.userData.keepMat) o.material = clay || (vch ? viewMat : S3.unlit ? unlitMat : litMat); });
   if (typeof TB !== 'undefined') TB.uView.value = vch ? ORDER.indexOf(vc) + 1 : 0;
   applyMaterial.lastView = vc; need3D = true;
-  if (L2.on) { L2.dirty = true; need2D = true; }
+  if (L2.gl) { L2.dirty = true; need2D = true; }
 }
 function rockGeo() {
   const g = new THREE.IcosahedronGeometry(1, 5);
@@ -2540,15 +2558,10 @@ async function loadModel(file) {
   } catch (err) { console.error(err); toast('Impossible de charger ce modèle'); }
 }
 
-/* ---- envoi partiel des textures : pendant un trait, seul le rectangle peint part sur la carte graphique ---- */
+/* ---- textures par morceaux : seuls les rectangles peints partent sur la carte graphique (vue 3D et vue 2D, chacune à son rythme) ---- */
 const TSUB = new Map();
 function subCanvas(w, h) { const k = w + 'x' + h; let c = TSUB.get(k); if (!c) { if (TSUB.size > 48) TSUB.clear(); c = mkCanvas(w, h); TSUB.set(k, c); } return c; }
-function texMark(ch, x0, y0, x1, y1) {
-  ch._part = true; ch.texDirty = true; ch._part = false;
-  if (ch.dFull) return;
-  const A = 32, L = ch.dRects || (ch.dRects = []);
-  let q = [Math.max(0, Math.floor(x0 / A) * A), Math.max(0, Math.floor(y0 / A) * A), Math.min(S.W, Math.ceil(x1 / A) * A), Math.min(S.H, Math.ceil(y1 / A) * A)];
-  if (q[2] <= q[0] || q[3] <= q[1]) return;
+function rectAdd(L, q) {
   for (let i = 0; i < L.length;) {
     const p = L[i];
     if (p[0] <= q[2] && q[0] <= p[2] && p[1] <= q[3] && q[1] <= p[3]) { q = [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[2], q[2]), Math.max(p[3], q[3])]; L.splice(i, 1); i = 0; }
@@ -2557,49 +2570,71 @@ function texMark(ch, x0, y0, x1, y1) {
   L.push(q);
   if (L.length > 8) { const u = L.reduce((a, p) => [Math.min(a[0], p[0]), Math.min(a[1], p[1]), Math.max(a[2], p[2]), Math.max(a[3], p[3])]); L.length = 0; L.push(u); }
   let area = 0; for (const p of L) area += (p[2] - p[0]) * (p[3] - p[1]);
-  if (area > S.W * S.H * 0.4) { ch.dFull = true; ch.dRects = null; }
+  return area > S.W * S.H * 0.4 ? null : L; // trop grand : autant tout renvoyer
+}
+function texMark(ch, x0, y0, x1, y1) {
+  ch._part = true; ch.texDirty = true; ch._part = false;
+  const A = 32, q = [Math.max(0, Math.floor(x0 / A) * A), Math.max(0, Math.floor(y0 / A) * A), Math.min(S.W, Math.ceil(x1 / A) * A), Math.min(S.H, Math.ceil(y1 / A) * A)];
+  if (q[2] <= q[0] || q[3] <= q[1]) return;
+  if (!ch.f3) { ch.d3 = rectAdd(ch.d3 || [], q.slice()); if (!ch.d3) ch.f3 = true; }
+  if (!ch.f2) { ch.d2 = rectAdd(ch.d2 || [], q.slice()); if (!ch.d2) ch.f2 = true; }
 }
 const TEXSTAT = { full: 0, part: 0 };
-function texSub(t, src, rects) {
+// envoie les rectangles dans la copie que CE moteur WebGL a de la texture ; faux = il faut tout renvoyer
+function texSubR(r, t, src, rects) {
   if (!t || t.image !== src) return false;
-  const rs = [renderer, L2.r].filter(Boolean);
-  for (const r of rs) { const p = r.properties.get(t); if (p.__webglTexture && (p.__version !== t.version || !r.capabilities.isWebGL2)) return false; }
-  const live = rs.filter(r => r.properties.get(t).__webglTexture); // jamais affichée ailleurs : elle partira entière au premier usage
-  const bind = r => {
-    const gl = r.getContext();
-    r.state.bindTexture(gl.TEXTURE_2D, r.properties.get(t).__webglTexture);
+  const p = r.properties.get(t);
+  if (!p.__webglTexture || p.__version !== t.version) return true; // pas encore en carte ici, ou envoi complet déjà prévu
+  if (!r.capabilities.isWebGL2) return false;
+  const gl = r.getContext();
+  const bind = () => {
+    r.state.bindTexture(gl.TEXTURE_2D, p.__webglTexture);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, t.flipY); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, t.premultiplyAlpha);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, t.unpackAlignment); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-    return gl;
   };
   for (const [x0, y0, x1, y1] of rects) { // un rectangle à la fois : le canvas tampon peut servir à plusieurs rectangles de même taille
     const w = x1 - x0, h = y1 - y0, c = subCanvas(w, h), g = c.getContext('2d');
     g.globalCompositeOperation = 'copy'; g.drawImage(src, x0, y0, w, h, 0, 0, w, h);
-    for (const r of live) bind(r).texSubImage2D(r.getContext().TEXTURE_2D, 0, x0, t.flipY ? src.height - y1 : y0, w, h, r.getContext().RGBA, r.getContext().UNSIGNED_BYTE, c);
+    bind(); gl.texSubImage2D(gl.TEXTURE_2D, 0, x0, t.flipY ? src.height - y1 : y0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, c);
   }
-  if (t.generateMipmaps && t.minFilter !== THREE.LinearFilter && t.minFilter !== THREE.NearestFilter) for (const r of live) bind(r).generateMipmap(r.getContext().TEXTURE_2D);
+  if (t.generateMipmaps && t.minFilter !== THREE.LinearFilter && t.minFilter !== THREE.NearestFilter) { bind(); gl.generateMipmap(gl.TEXTURE_2D); }
   TEXSTAT.part++;
   return true;
 }
 let texForce = false, lastUp = 0;
-function uploadTextures() {
+function uploadTextures() { // vue 3D
+  if ($('#v3d').style.display === 'none') return; // cachée : les morceaux s'accumulent, envoyés quand elle revient
   const now = performance.now(), px = S.W * S.H;
-  let full = false;
-  for (const id of ORDER) { const ch = CH[id]; if (ch.texDirty && (ch.dFull || !ch.dRects)) full = true; }
+  let any = false, full = false;
+  for (const id of ORDER) { const ch = CH[id]; if (ch.f3 || ch.d3) { any = true; if (ch.f3) full = true; } }
+  if (!any) { texForce = false; return; }
   const interval = full ? (px >= 4096 * 4096 ? 260 : px >= 2048 * 2048 ? 120 : px >= 1024 * 1024 ? 45 : 16) : (LOWPOWER ? 90 : 33);
   if (stroke && !texForce && !S3.live) return; // option : la 3D se met à jour au lever du stylet
   if (!texForce && now - lastUp < interval) return;
-  let up = false;
   for (const id of ORDER) {
-    const ch = CH[id]; if (!ch.texDirty) continue;
-    const rects = ch.dFull ? null : ch.dRects;
-    ch.texDirty = false; ch.dFull = false; ch.dRects = null; up = true;
-    const texs = [ch.tex]; if (id === 'color') texs.push(L2.cnTex, cnTex3);
-    for (const t of texs) if (t && !(rects && texSub(t, ch.canvas, rects))) { t.needsUpdate = true; TEXSTAT.full++; }
+    const ch = CH[id]; if (!ch.f3 && !ch.d3) continue;
+    const rects = ch.f3 ? null : ch.d3; ch.f3 = false; ch.d3 = null;
+    const texs = [ch.tex]; if (id === 'color' && cnTex3) texs.push(cnTex3);
+    for (const t of texs) if (t && !(rects && texSubR(renderer, t, ch.canvas, rects))) { t.needsUpdate = true; TEXSTAT.full++; }
   }
-  if (up) need3D = true;
-  if (up && L2.on) { L2.dirty = true; need2D = true; }
-  texForce = false; lastUp = now;
+  need3D = true; texForce = false; lastUp = now;
+}
+function upload2D() { // vue 2D sur carte graphique : à chaque image, seulement les canaux affichés
+  if (!L2.gl || !L2.r) return;
+  let up = false;
+  for (const id of (L2.on ? ORDER : [S.viewCh])) {
+    const ch = CH[id]; if (!ch.f2 && !ch.d2) continue;
+    const rects = ch.f2 ? null : ch.d2; ch.f2 = false; ch.d2 = null; up = true;
+    if (ch.tex && !(rects && texSubR(L2.r, ch.tex, ch.canvas, rects))) { ch.tex.needsUpdate = true; TEXSTAT.full++; }
+  }
+  if (up) { L2.dirty = true; need2D = true; }
+}
+// historique : copie rapide sur la carte graphique à la fin du trait, passage en mémoire classique quand on ne dessine plus
+const CPUQ = [];
+function cpuQueueTick() {
+  if (!CPUQ.length || stroke || performance.now() - lastInput < 300) return;
+  const [it, k] = CPUQ.shift(), c = it[k];
+  if (c && !c._cpu) { const n = cropCPU(c, 0, 0, c.width, c.height); n._cpu = true; it[k] = n; }
 }
 function resize3D() {
   need3D = true;
@@ -2686,13 +2721,13 @@ c3d.addEventListener('contextmenu', e => e.preventDefault());
    Main loop
    ========================================================================= */
 function loop() {
-  if (stroke && stroke.nm && stroke.pending.length) flush(true);
-  uploadTextures(); trimTick();
+  if (stroke && stroke.pending.length) flush(true);
+  uploadTextures(); upload2D(); cpuQueueTick(); trimTick();
   if (S3.view !== 'final' && view3Ch() !== applyMaterial.lastView) applyMaterial();
   if ($('#v3d').style.display !== 'none') {
     controls.autoRotate = S3.rotate; controls.autoRotateSpeed = 1.6; controls.update();
     const now = performance.now();
-    if (need3D || S3.rotate || (typeof TRIM !== 'undefined' && TRIM.on) || now - last3D > 500) { renderer.render(scene, cam); need3D = false; last3D = now; }
+    if (need3D || S3.rotate || (typeof TRIM !== 'undefined' && TRIM.on) || (now - last3D > 500 && !(LOWPOWER && stroke))) { renderer.render(scene, cam); need3D = false; last3D = now; }
   }
   if (need2D && $('#v2d').style.display !== 'none') draw2D();
   else if (needCur && $('#v2d').style.display !== 'none') drawCursor();
@@ -3542,6 +3577,26 @@ function modal(title, body, buttons) {
   document.body.append(ov); return close;
 }
 function sizeSelect(val) { const s = el('select'); for (const n of SIZES) s.append(el('option', { value: n }, n + ' px')); s.value = val; return s; }
+/* ---- version : affichée en bas à droite ; en ligne, l'appli vérifie s'il y a plus récent sur le serveur ---- */
+const APP_BUILD = '2026-12-10 00:15';
+$('#stVer').textContent = 'v ' + APP_BUILD;
+let updShown = false;
+async function checkUpdate() {
+  if (updShown || !/^https?:$/.test(location.protocol)) return;
+  try {
+    const t = await (await fetch(location.pathname + '?u=' + Date.now(), { cache: 'no-store' })).text();
+    const m = t.match(/const APP_BUILD = '([^']+)'/);
+    if (!m || m[1] === APP_BUILD) return;
+    updShown = true;
+    const bar = el('div', { id: 'updBar' }, el('span', {}, 'Nouvelle version en ligne (' + m[1] + ')'),
+      el('button', { class: 'primary', onclick: () => { if (confirmDiscard()) location.replace(location.pathname + '?v=' + encodeURIComponent(m[1])); } }, 'Recharger'),
+      el('button', { class: 'ghost', onclick: () => bar.remove() }, '✕'));
+    document.body.append(bar);
+  } catch (_) {}
+}
+setTimeout(checkUpdate, 2500);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); }); // appli d'accueil iPad : reprise sans rechargement
+setInterval(checkUpdate, 20 * 60 * 1000);
 function confirmDiscard() { return !dirtyDoc || confirm('La texture actuelle n\'est pas enregistrée. Continuer quand même ?'); }
 
 /* ---- types de projet : tout le réglage d'un coup ---- */
