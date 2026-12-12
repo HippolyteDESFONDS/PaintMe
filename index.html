@@ -246,6 +246,13 @@ footer b{color:var(--text);font-weight:600}
 .udT span{font-size:10.5px;color:var(--mute);font-variant-numeric:tabular-nums}
 .udT.on{border-color:var(--acc);background:rgba(255,138,61,.12)}.udT.on span{color:var(--acc);font-weight:700}
 @media (pointer:coarse){.view .udT canvas{width:62px;height:62px}}
+#bTabs{display:flex;margin:2px 0 8px}#bTabs button{flex:1}#bTabs button+button{margin-left:-1px}
+.bl-i.ink{grid-template-columns:1fr}.bl-i.ink .st{height:26px}
+.inkSet{display:flex;flex-direction:column;gap:2px;padding:2px 2px 6px}.inkSet .inkType{display:flex;margin-bottom:4px}.inkSet .inkType button{flex:1}.inkSet .inkType button+button{margin-left:-1px}
+#lazyPop{position:fixed;z-index:70;width:260px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.5);padding:8px 10px}
+#lazyPop .lzH{display:flex;align-items:center;gap:6px;font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--mute);font-weight:700;margin-bottom:4px}#lazyPop .lzH .grow{flex:1}#lazyPop .lzH label{text-transform:none;letter-spacing:0;font-weight:400}
+.prefs h4{margin:12px 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--mute)}.prefs h4:first-child{margin-top:0}
+.prefOpt{display:flex;gap:9px;align-items:flex-start;padding:7px 8px;border-radius:8px;cursor:pointer}.prefOpt:hover{background:rgba(255,255,255,.04)}.prefOpt input{margin-top:3px}.prefOpt span{display:flex;flex-direction:column;gap:2px}.prefOpt b{font-weight:600}.prefOpt small{color:var(--mute);font-size:11.5px;line-height:1.35}
 </style>
 <script type="importmap">
 {"imports":{
@@ -335,6 +342,7 @@ body.simple.pinLayers #secLayers .note{display:none}
     <button id="lay23" class="on" title="2D + 3D">2D | 3D</button>
     <button id="lay3" title="Vue 3D seule">3D</button>
     <div class="sep"></div>
+    <button id="bPrefs" class="ghost" title="Réglages du logiciel (pipette, affichage…)">⚙</button>
     <button id="bHelp" class="ghost" title="Raccourcis (?)">?</button>
   </header>
 
@@ -349,6 +357,7 @@ body.simple.pinLayers #secLayers .note{display:none}
       <button class="tool" data-tool="picker" title="Pipette (I ou Alt maintenu)"><svg viewBox="0 0 24 24"><path d="M14 6l4 4"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L17 9l-2-2z"/><path d="M15 8L6 17l-1 3 3-1 9-9"/></svg></button>
       <div class="tsep"></div>
       <button class="tool" id="tFill" title="Remplir les canaux actifs avec leur valeur (G)"><svg viewBox="0 0 24 24"><path d="M5 11l7-7 7 7-7 7z"/><path d="M5 11h14"/><path d="M20 15c0 1.5-1 2.5-1 3.5a1 1 0 0 0 2 0c0-1-1-2-1-3.5z"/></svg></button>
+      <button class="tool" id="tLazy" title="Lazy mouse (Q)"><svg viewBox="0 0 24 24"><circle cx="17" cy="7" r="2.2"/><path d="M15.3 8.4C11 11 13 15 8.5 16.6" stroke-dasharray="2 1.8"/><circle cx="7" cy="17" r="3.2"/></svg></button>
       <button class="tool" id="tSwapView" title="Afficher le canal suivant en 2D (C)"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="10" height="10" rx="2"/><rect x="10" y="10" width="10" height="10" rx="2"/></svg></button>
       <div class="tsep ptool" id="tPanSep"></div>
       <button class="tool ptool" id="tBrushes" title="Brushes"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></button>
@@ -424,7 +433,8 @@ body.simple.pinLayers #secLayers .note{display:none}
           </div>
           <button id="bTiled" class="on" title="Afficher la texture répétée pour voir les raccords (T)">Tuiles</button>
           <button id="bUV" title="Afficher les UV du modèle 3D en filigrane (U)">UV</button>
-          <button id="bFit" title="Recadrer (F)">Recadrer</button>
+          <button id="bFit" title="Recadrer (F) — remet aussi la vue droite">Recadrer</button>
+          <button id="bRot" style="display:none" title="Vue tournée — clic pour la remettre droite">↻ 0°</button>
           <span class="tag" id="zoomTag">100%</span>
           <span class="tsbar" id="tsBarCut"><span class="tag">Grille</span><select id="tsSnap2" title="Aimantation des lignes de découpe"></select><button id="tsOk" class="primary" title="Valider la découpe et passer au choix de zone (Entrée)">✓ Valider</button></span>
           <span class="tsbar" id="tsBarZone"><button id="tsFree2" title="Peindre à nouveau sur toute la texture (Échap)">Libérer la zone</button></span>
@@ -655,7 +665,7 @@ const S = {
            nmLightA: 135, nmLightEl: 40, nmShade: 1, nmSnap: 0, nmSnapLive: false },
 };
 const BRUSH_DEF = JSON.parse(JSON.stringify(S.brush));
-const keptOnBrushChange = k => k === 'size' || k.startsWith('wet') || k.startsWith('nm');
+const keptOnBrushChange = k => k !== 'nm' && (k === 'size' || k.startsWith('wet') || k.startsWith('nm')); // nm (on/off) dépend de la famille de la brush
 function resetBrushKeep() { // charger une brush : tout revient par défaut, sauf Mélange, Normales et la taille
   const b = S.brush, keep = {};
   for (const k in b) if (keptOnBrushChange(k)) keep[k] = JSON.parse(JSON.stringify(b[k]));
@@ -1161,6 +1171,7 @@ function useAbr(b) {
   const k = Math.min(n / b.w, n / b.h);
   x.imageSmoothingQuality = 'high';
   x.drawImage(abrAlphaCanvas(b), (n - b.w * k) / 2, (n - b.h * k) / 2, b.w * k, b.h * k);
+  if (S.engine === 'ink') setEngine('brush');
   resetBrushKeep();
   customTipSrc = c; B.tip = 'custom'; B.abrId = b.id; blKey = 'a:' + b.id; $('#tipSel').value = 'custom';
   if (b.spacing > 0) B.spacing = clamp(b.spacing, 0.05, 2);
@@ -1681,12 +1692,13 @@ function startStroke(x, y, rawP, opts = {}) {
   const p = pressureCurve(rawP);
   const all = nmCh ? [...chs, nmCh] : chs;
   stroke = { tool, ed: beginEdit(all), chs: all, regular: chs, x, y, p, rem: 0, sx: x, sy: y, pending: [], from3D: !!opts.from3D, lastAngle: 0, moved: false };
-  stroke.zone = tsZone();
+  stroke.zone = tsZone(); stroke.lx = x; stroke.ly = y;
   if (nmCh) { stroke.nm = nmBegin(nmCh, S.brush.size); nmSnapBegin(stroke.nm, x, y, dabSize(p)); stroke.nm.zone = stroke.zone; }
   if (tool === 'brush' || tool === 'eraser') {
     mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.globalAlpha = 1; mctx.clearRect(0, 0, S.W, S.H);
     if (tool === 'brush' && CH.color.paint) addRecent(CH.color.value);
   }
+  if (tool === 'brush' && S.engine === 'ink' && !stroke.nm) { stroke.inkTool = true; inkStart(stroke, x, y, p); flush(); return true; }
   if (tool === 'brush' && S.brush.wet && !stroke.chs.some(c => c.isMask)) {
     stroke.wet = true;
     const D = Math.max(4, Math.min(256, Math.ceil(S.brush.size)));
@@ -1719,6 +1731,12 @@ function startStroke(x, y, rawP, opts = {}) {
 
 function strokeTo(x, y, rawP) {
   const st = stroke; if (!st) return;
+  if (lazyR() > 0 && !st.from3D) { // lazy mouse : le pinceau est tiré par une corde, il ne bouge que quand elle est tendue
+    const R = lazyR() / V.zoom, dx = x - st.lx, dy = y - st.ly, d = Math.hypot(dx, dy); needCur = true;
+    if (d <= R) return;
+    const k = (d - R) / d; st.lx += dx * k; st.ly += dy * k; x = st.lx; y = st.ly;
+  }
+  if (st.ink) { inkTo(st, x, y, pressureCurve(rawP)); return; }
   const p = pressureCurve(rawP);
   // stabilizer
   const k = 1 - clamp(S.brush.smoothing, 0, 0.97);
@@ -1873,8 +1891,9 @@ function flush(force) {
 function endStroke() {
   if (!stroke) return;
   if (stroke.nm && !stroke.nm.dirKnown) nmFirstDab(stroke, 0);
+  if (stroke.ink) inkEnd(stroke);
   flush(true);
-  const label = stroke.nm ? 'Normales' : stroke.wet ? 'Mélange' : { brush: 'Pinceau', eraser: 'Gomme', smudge: 'Estompe', blur: 'Flou' }[stroke.tool];
+  const label = stroke.ink ? 'Encre' : stroke.nm ? 'Normales' : stroke.wet ? 'Mélange' : { brush: 'Pinceau', eraser: 'Gomme', smudge: 'Estompe', blur: 'Flou' }[stroke.tool];
   endEdit(stroke.ed, label);
   for (const ch of stroke.chs) ch.carry = null;
   stroke = null; texForce = true; need2D = true; need3D = true; udThumbSoon();
@@ -1918,8 +1937,9 @@ function fillChannels() {
 const c2d = $('#c2d'), x2d = c2d.getContext('2d');
 const V = { zoom: 1, ox: 0, oy: 0, mx: -1, my: -1, inside: false };
 let need2D = true;
-function viewSize() { const r = $('#v2d').getBoundingClientRect(); return [r.width, r.height]; }
+function viewSize() { if (V.big) return [V.D, V.D]; const r = $('#v2d').getBoundingClientRect(); return [r.width, r.height]; }
 function fitView() {
+  if (V.big) { V.rot = 0; setBig(false); }
   const [w, h] = viewSize(); if (!w || !h) return;
   V.zoom = Math.min((w - 60) / S.W, (h - 90) / S.H);
   if (V.zoom > 1) V.zoom = Math.pow(2, Math.floor(Math.log2(V.zoom) * 2) / 2);
@@ -1939,8 +1959,9 @@ function drawCursor() { // curseur du pinceau : canvas séparé, sans redessiner
   const g = cc.getContext('2d'); g.clearRect(0, 0, cw, chh);
   if (V.inside && !panning && S.tool === 'cut' && !(V.ctrl && tsHasCuts())) drawCutPreview(g, dpr);
   if (V.inside && !panning && (S.tool === 'zone' || (V.ctrl && tsHasCuts()))) drawZoneHover(g, dpr);
+  if (V.inside && !panning && (S.tool === 'picker' || altDown) && S.tool !== 'cut' && S.tool !== 'zone') drawPickRing(g, dpr);
   if (V.inside && !panning && S.tool !== 'picker' && S.tool !== 'cut' && S.tool !== 'zone' && !altDown) {
-    const r = Math.max(1, S.brush.size / 2 * V.zoom) * dpr, X = V.mx * dpr, Y = V.my * dpr;
+    const r = Math.max(1, S.brush.size / 2 * V.zoom) * dpr, [X, Y] = lazyCursor(g, dpr);
     g.lineWidth = 1.5 * dpr;
     g.strokeStyle = 'rgba(0,0,0,.65)'; g.beginPath(); g.arc(X, Y, r + 1 * dpr, 0, 7); g.stroke();
     g.strokeStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(X, Y, r, 0, 7); g.stroke();
@@ -1963,7 +1984,7 @@ function dispSrc(ch, z) {
   return DP.c;
 }
 function draw2D() {
-  need2D = false;
+  need2D = false; rotSync();
   const dpr = dpr2D();
   const [w, h] = viewSize();
   const cw = Math.round(w * dpr), chh = Math.round(h * dpr);
@@ -2017,7 +2038,59 @@ function draw2D() {
 /* ---- 2D pointer input ---- */
 let panning = null, spaceDown = false, altDown = false, penSeen = false;
 const touches = new Map(); let pinch = null; let gTap = null;
-function evPos(e) { const r = c2d.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+/* ---- rotation de la vue 2D : les canvases tournent en CSS autour du centre de la vue (gratuit pour le GPU) ---- */
+Object.assign(V, { rot: 0, big: false, D: 0, vw: 0, vh: 0 });
+let rotating = null;
+function viewRect() { return $('#v2d').getBoundingClientRect(); }
+function rotSnap(a) { a = ((a % 360) + 540) % 360 - 180; const n = Math.round(a / 90) * 90; return Math.abs(a - n) < 4 ? (n === -180 ? 180 : n) : a; }
+function rotCSS() {
+  const r = viewRect(), w = r.width, h = r.height;
+  for (const id of ['c2dLit', 'c2d', 'c2dCur']) {
+    const s = $('#' + id).style;
+    if (V.big) Object.assign(s, { inset: 'auto', left: (w - V.D) / 2 + 'px', top: (h - V.D) / 2 + 'px', width: V.D + 'px', height: V.D + 'px', transform: `rotate(${V.rot}deg)`, transformOrigin: '50% 50%' });
+    else Object.assign(s, { inset: '', left: '', top: '', width: '', height: '', transform: '', transformOrigin: '' });
+  }
+  V.vw = w; V.vh = h;
+  const b = $('#bRot'); if (b) { b.style.display = V.rot ? '' : 'none'; b.textContent = '↻ ' + Math.round(V.rot) + '°'; }
+}
+// vue tournée : canvases carrés de la taille de la diagonale, pour couvrir la vue sous tous les angles
+function setBig(on) {
+  if (on === V.big) return;
+  const r = viewRect(), w = r.width, h = r.height;
+  if (on) { V.D = Math.ceil(Math.hypot(w, h)) + 2; V.ox += (V.D - w) / 2; V.oy += (V.D - h) / 2; V.big = true; }
+  else { V.ox -= (V.D - w) / 2; V.oy -= (V.D - h) / 2; V.big = false; }
+  rotCSS(); need2D = true; L2.dirty = true;
+}
+function rotSync() { // la vue a changé de taille
+  if (!V.big) return;
+  const r = viewRect(); if (r.width === V.vw && r.height === V.vh) return;
+  const D = Math.ceil(Math.hypot(r.width, r.height)) + 2; V.ox += (D - V.D) / 2; V.oy += (D - V.D) / 2; V.D = D; rotCSS();
+}
+function setRot(deg) { const a = rotSnap(deg); if (a && !V.big) setBig(true); V.rot = a; rotCSS(); needCur = true; }
+function resetRot() { if (!V.big && !V.rot) return; V.rot = 0; setBig(false); }
+function scr2can(mx, my) { // point écran (relatif au centre de la vue) → canvas
+  const a = -V.rot * Math.PI / 180, [w, h] = viewSize();
+  return [Math.cos(a) * mx - Math.sin(a) * my + w / 2, Math.sin(a) * mx + Math.cos(a) * my + h / 2];
+}
+function rotAngleAt(e) { const r = viewRect(); return Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180 / Math.PI; }
+// lazy mouse : affichage de la corde
+function lazyCursor(g, dpr) {
+  let X = V.mx * dpr, Y = V.my * dpr;
+  if (!(lazyR() > 0)) return [X, Y];
+  if (stroke && !stroke.from3D) {
+    const LX = (V.ox + stroke.lx * V.zoom) * dpr, LY = (V.oy + stroke.ly * V.zoom) * dpr;
+    g.lineWidth = dpr; g.strokeStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.moveTo(LX + dpr, LY + dpr); g.lineTo(X + dpr, Y + dpr); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.moveTo(LX, LY); g.lineTo(X, Y); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(X, Y, 2.5 * dpr, 0, 7); g.fill();
+    return [LX, LY];
+  }
+  g.lineWidth = dpr; g.strokeStyle = 'rgba(255,255,255,.22)'; g.setLineDash([3 * dpr, 4 * dpr]); g.beginPath(); g.arc(X, Y, lazyR() * dpr, 0, 7); g.stroke(); g.setLineDash([]);
+  return [X, Y];
+}
+function evPos(e) {
+  if (!V.big) { const r = c2d.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+  const r = viewRect(); return scr2can(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2);
+}
 function evPressure(e) {
   if (e.pointerType === 'pen') return e.pressure || 0.0001;
   if (e.pointerType === 'touch') return e.pressure && e.pressure !== 0.5 ? e.pressure : 1;
@@ -2032,13 +2105,14 @@ c2d.addEventListener('pointerdown', e => {
   c2d.setPointerCapture(e.pointerId);
   const [sx, sy] = evPos(e);
   if (e.pointerType === 'touch') {
-    touches.set(e.pointerId, [sx, sy]);
+    touches.set(e.pointerId, [sx, sy, e.clientX, e.clientY]);
     if (touches.size === 1) gTap = { t: performance.now(), max: 1, moved: false, pts: new Map([[e.pointerId, [sx, sy]]]) };
     else if (gTap) { gTap.max = Math.max(gTap.max, touches.size); gTap.pts.set(e.pointerId, [sx, sy]); }
     if (touches.size === 3) { pinch = null; return; }
     if (touches.size === 2) { cancelStroke(); startPinch(); return; }
     if (penSeen) { if (touches.size === 1) qpLongPress(e); panning = { sx, sy, ox: V.ox, oy: V.oy, id: e.pointerId }; return; }
   }
+  if (spaceDown && e.shiftKey && e.button === 0) { rotating = { a0: rotAngleAt(e), rot0: V.rot }; c2d.style.cursor = 'grabbing'; return; }
   if (e.button === 1 || e.button === 2 || spaceDown) { panning = { sx, sy, ox: V.ox, oy: V.oy, id: e.pointerId }; c2d.style.cursor = 'grabbing'; return; }
   if (e.button !== 0) return;
   const [tx, ty] = screenToTex(sx, sy);
@@ -2286,8 +2360,9 @@ function initTS() {
 c2d.addEventListener('pointermove', e => {
   const [sx, sy] = evPos(e);
   V.mx = sx; V.my = sy; V.inside = true;
-  if (e.pointerType === 'touch' && touches.has(e.pointerId)) { touches.set(e.pointerId, [sx, sy]);
+  if (e.pointerType === 'touch' && touches.has(e.pointerId)) { touches.set(e.pointerId, [sx, sy, e.clientX, e.clientY]);
     if (gTap && gTap.pts.has(e.pointerId)) { const p = gTap.pts.get(e.pointerId); if (Math.hypot(sx - p[0], sy - p[1]) > 12) gTap.moved = true; } if (pinch) { updatePinch(); return; } }
+  if (rotating) { setRot(rotating.rot0 + rotAngleAt(e) - rotating.a0); return; }
   if (panning) { V.ox = panning.ox + sx - panning.sx; V.oy = panning.oy + sy - panning.sy; need2D = true; return; }
   const [tx, ty] = screenToTex(sx, sy);
   updatePos(tx, ty); V.shift = e.shiftKey; V.ctrl = e.ctrlKey || e.metaKey;
@@ -2310,6 +2385,7 @@ function endPointer(e) {
     if (pinch && touches.size < 2) { pinch = null; panning = null; return; }
     if (touches.size > 0) return;
   }
+  if (rotating) { rotating = null; c2d.style.cursor = spaceDown ? 'grab' : 'crosshair'; return; }
   if (panning) { panning = null; c2d.style.cursor = spaceDown ? 'grab' : 'crosshair'; return; }
   picking = false; cutDrag = null;
   if (stroke && !stroke.from3D) endStroke();
@@ -2319,19 +2395,26 @@ c2d.addEventListener('pointercancel', e => { touches.delete(e.pointerId); pinch 
 c2d.addEventListener('pointerleave', () => { V.inside = false; needCur = true; });
 c2d.addEventListener('wheel', e => {
   e.preventDefault(); const [sx, sy] = evPos(e);
+  if (e.shiftKey && !e.ctrlKey) { const d = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX; if (d) setRot(V.rot + (d > 0 ? 5 : -5)); return; }
   if (e.ctrlKey && Math.abs(e.deltaY) < 50) zoomAt(sx, sy, Math.exp(-e.deltaY * 0.01)); // trackpad pinch
   else zoomAt(sx, sy, Math.exp(-e.deltaY * 0.0016));
 }, { passive: false });
+// deux doigts : déplacer, zoomer et tourner (la rotation démarre après 10° pour ne pas tourner en zoomant)
+function pinchScreen() {
+  const [a, b] = [...touches.values()], r = viewRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  return { d: Math.hypot(a[2] - b[2], a[3] - b[3]), ang: Math.atan2(b[3] - a[3], b[2] - a[2]) * 180 / Math.PI, mx: (a[2] + b[2]) / 2 - cx, my: (a[3] + b[3]) / 2 - cy };
+}
 function startPinch() {
-  const [a, b] = [...touches.values()];
-  pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2, zoom: V.zoom, ox: V.ox, oy: V.oy };
+  const g = pinchScreen(), [px, py] = scr2can(g.mx, g.my);
+  pinch = { d: g.d, ang0: g.ang, rot0: V.rot, rotOn: false, zoom: V.zoom, tx: (px - V.ox) / V.zoom, ty: (py - V.oy) / V.zoom };
 }
 function updatePinch() {
-  const [a, b] = [...touches.values()];
-  const d = Math.hypot(a[0] - b[0], a[1] - b[1]), cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2;
-  const nz = clamp(pinch.zoom * d / pinch.d, 0.02, 64);
-  const tx = (pinch.cx - pinch.ox) / pinch.zoom, ty = (pinch.cy - pinch.oy) / pinch.zoom;
-  V.zoom = nz; V.ox = cx - tx * nz; V.oy = cy - ty * nz; need2D = true;
+  const g = pinchScreen(); if (!g.d || !pinch.d) return;
+  let da = ((g.ang - pinch.ang0) % 360 + 540) % 360 - 180;
+  if (!pinch.rotOn && Math.abs(da) > 10) { pinch.rotOn = true; pinch.ang0 = g.ang; da = 0; }
+  if (pinch.rotOn) setRot(pinch.rot0 + da);
+  const nz = clamp(pinch.zoom * g.d / pinch.d, 0.02, 64), [px, py] = scr2can(g.mx, g.my);
+  V.zoom = nz; V.ox = px - pinch.tx * nz; V.oy = py - pinch.ty * nz; need2D = true;
 }
 function updatePos(tx, ty) {
   const x = Math.floor(tx), y = Math.floor(ty);
@@ -3060,6 +3143,52 @@ function slider(parent, o) {
 }
 const pct = v => Math.round(v * 100);
 const B = S.brush;
+try { S.lazy = +(localStorage.getItem('pm_lazy') || 0) || 0; } catch (_) { S.lazy = 0; }
+/* ---- lazy mouse : interrupteur dans la barre d'outils (Q), longueur de corde au clic droit / appui long ---- */
+try { S.lazyOn = localStorage.getItem('pm_lazyOn') === '1'; } catch (_) { S.lazyOn = false; }
+function lazyR() { return S.lazyOn ? (S.lazy || 0) : 0; }
+function setLazy(on) {
+  S.lazyOn = on; if (on && !(S.lazy > 0)) S.lazy = 40;
+  try { localStorage.setItem('pm_lazyOn', on ? '1' : '0'); localStorage.setItem('pm_lazy', String(S.lazy)); } catch (_) {}
+  const b = $('#tLazy'); if (b) { b.classList.toggle('on', on); b.title = lazyTitle(); }
+  for (const r of rowsAll) if (r && r.sync) r.sync();
+  needCur = true;
+}
+function lazyTitle() { return `Lazy mouse (Q) : ${S.lazyOn ? 'activé' : 'désactivé'} · corde ${Math.round(S.lazy || 40)} px — clic droit ou appui long pour régler la longueur`; }
+function lazyPop() {
+  let pop = $('#lazyPop');
+  if (pop) { pop.remove(); return; }
+  const b = $('#tLazy').getBoundingClientRect();
+  pop = el('div', { id: 'lazyPop' });
+  pop.append(el('div', { class: 'lzH' }, 'Lazy mouse', el('span', { class: 'grow' }), (() => { const c = el('input', { type: 'checkbox' }); c.checked = S.lazyOn; c.onchange = () => setLazy(c.checked); return el('label', { class: 'chk' }, c, ' activé'); })()));
+  slider(pop, { label: 'Corde', min: 5, max: 300, step: 1, get: () => S.lazy || 40, set: v => { S.lazy = v; if (!S.lazyOn) setLazy(true); try { localStorage.setItem('pm_lazy', String(v)); } catch (_) {} $('#tLazy').title = lazyTitle(); needCur = true; }, title: 'Longueur de la corde en pixels écran : plus elle est longue, plus le trait est posé' });
+  pop.append(el('p', { class: 'note' }, 'Le pinceau est tiré par une corde : il ne bouge que quand elle est tendue. Pendant le trait, la corde relie ton curseur au pinceau.'));
+  document.body.append(pop);
+  pop.style.left = (b.right + 8) + 'px'; pop.style.top = Math.min(b.top, innerHeight - pop.offsetHeight - 8) + 'px';
+  const off = e => { if (!pop.contains(e.target) && e.target.closest('#tLazy') == null) { pop.remove(); window.removeEventListener('pointerdown', off, true); } };
+  setTimeout(() => window.addEventListener('pointerdown', off, true), 0);
+}
+/* ---- pipette : anneau de la couleur visée autour du curseur (Alt ou outil Pipette) ---- */
+let pickPrev = { k: '', css: '' };
+function pickCss(tx, ty) {
+  const x = mod(Math.floor(tx), S.W), y = mod(Math.floor(ty), S.H);
+  const ids = paintTargets().filter(c => !c.isMask).map(c => c.id), id = ids.includes('color') || !ids.length ? 'color' : ids[0];
+  const k = x + ',' + y + ',' + id + ',' + CH_VER + ',' + activeLayer;
+  if (pickPrev.k === k) return pickPrev.css;
+  const d = CH[id].ctx.getImageData(x, y, 1, 1).data;
+  pickPrev = { k, css: `rgb(${d[0]},${d[1]},${d[2]})` };
+  return pickPrev.css;
+}
+function drawPickRing(g, dpr) {
+  const X = V.mx * dpr, Y = V.my * dpr, [tx, ty] = screenToTex(V.mx, V.my);
+  const R = clamp(S.brush.size / 2 * V.zoom * dpr, 26 * dpr, 150 * dpr), t = clamp(R * 0.32, 10 * dpr, 26 * dpr), r = R - t;
+  g.fillStyle = pickCss(tx, ty);
+  g.beginPath(); g.arc(X, Y, R, 0, 6.2832); g.arc(X, Y, r, 0, 6.2832, true); g.fill();
+  g.lineWidth = dpr;
+  g.strokeStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.arc(X, Y, R + 0.5 * dpr, 0, 6.2832); g.stroke(); g.beginPath(); g.arc(X, Y, r - 0.5 * dpr, 0, 6.2832); g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.arc(X, Y, R + 1.5 * dpr, 0, 6.2832); g.stroke(); g.beginPath(); g.arc(X, Y, r - 1.5 * dpr, 0, 6.2832); g.stroke();
+  g.fillStyle = 'rgba(255,255,255,.95)'; g.fillRect(X - 3 * dpr, Y - 0.5 * dpr, 6 * dpr, dpr); g.fillRect(X - 0.5 * dpr, Y - 3 * dpr, dpr, 6 * dpr);
+}
 const brushRowsDef = [
   { label: 'Taille', min: 1, max: 1000, numMax: 2000, step: 1, log: true, get: () => B.size, set: v => { B.size = v; need2D = true; }, title: '[ et ] pour ajuster' },
   { label: 'Opacité', min: 0, max: 1, step: 0.01, get: () => B.opacity, set: v => B.opacity = v, fmt: pct, scale: 0.01, title: 'Plafond d\'opacité du trait (touches 1–0)' },
@@ -3067,6 +3196,7 @@ const brushRowsDef = [
   { label: 'Dureté', min: 0, max: 1, step: 0.01, get: () => B.hardness, set: v => { B.hardness = v; buildTip(); }, fmt: pct, scale: 0.01, title: 'Maj + [ / ]' },
   { label: 'Espacement', min: 0.02, max: 2, step: 0.01, get: () => B.spacing, set: v => B.spacing = v, fmt: pct, scale: 0.01 },
   { label: 'Lissage', min: 0, max: 0.95, step: 0.01, get: () => B.smoothing, set: v => B.smoothing = v, fmt: pct, scale: 0.01, title: 'Stabilisateur de trait (comme StreamLine dans Procreate)' },
+  { label: 'Lazy mouse', min: 0, max: 300, step: 1, get: () => lazyR(), set: v => { if (v > 0) S.lazy = v; setLazy(v > 0); }, title: 'Corde en pixels écran : le pinceau ne suit le stylet qu\'une fois la corde tendue — traits très propres (0 = désactivé, réglage commun à toutes les brushes)' },
   { label: 'Force', min: 0.01, max: 1, step: 0.01, get: () => B.strength, set: v => B.strength = v, fmt: pct, scale: 0.01, title: 'Force de l\'estompe et du flou' },
 ];
 const tipRowsDef = [
@@ -3194,6 +3324,234 @@ const USERB = [];
 try { for (const u of JSON.parse(localStorage.getItem('pm_userBrushes') || '[]')) USERB.push(u); } catch (_) {}
 function saveUserB() { try { localStorage.setItem('pm_userBrushes', JSON.stringify(USERB)); } catch (_) { toast('Stockage plein : brush non enregistrée'); } }
 function brushSnapshot() { return JSON.parse(JSON.stringify(B)); }
+/* ---- familles de brushes : onglets Classique / Normal / Ink ----
+   Classique et Normal partagent le même moteur (une brush se convertit dans les deux sens) ;
+   Ink est un moteur à part, avec ses propres réglages. */
+let BTAB = 'classic'; try { BTAB = localStorage.getItem('pm_bTab') || 'classic'; } catch (_) {}
+if (BTAB === 'normal' && !S.brush.nm) BTAB = 'classic';
+const NMPRESETS = NM_MODES.map(([m, label]) => ({ name: label.replace(' (facettes)', ''), nm: true, nmMode: m, tip: 'round', hardness: m === 'flatten' ? 0.3 : 0.85, flow: 1, opacity: 1, spacing: 0.08, pSize: true, pOpac: false, sizeJit: 0, angleJit: 0, scatter: 0, opacJit: 0, follow: false, roundness: 1 }));
+const ubKind = u => u.kind || (u.s && u.s.nm ? 'normal' : 'classic');
+function setBTab(t) {
+  BTAB = t; try { localStorage.setItem('pm_bTab', t); } catch (_) {}
+  if (t === 'ink') { if (S.engine !== 'ink') setEngine('ink'); }
+  else { if (S.engine === 'ink') setEngine('brush'); if (t === 'normal' && !B.nm) { B.nm = true; syncBrushUI(); nmContext(null); } else if (t === 'classic' && B.nm) { B.nm = false; syncBrushUI(); } }
+  document.querySelectorAll('#bTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  const bar = document.querySelector('#secBL .blbar'); if (bar) bar.style.display = t === 'ink' ? 'none' : '';
+  renderBrushList();
+}
+// contexte de travail d'une brush normale : canal affiché en 2D et vue 3D adaptés à sa cible
+function nmContext(ctx) {
+  const vc = (ctx && ctx.viewCh) || (B.nmTarget === 'normal' ? 'normal' : 'color');
+  if (S.viewCh !== vc) setView(vc);
+  const v3 = (ctx && ctx.view3) || (B.nmTarget === 'albedoRaw' ? 'colnorm' : null);
+  if (v3 && S3.view !== v3) { S3.view = v3; $('#view3Sel').value = v3; applyMaterial(); }
+  if (ctx && ctx.view2D && ctx.view2D !== L2.mode) setView2D(ctx.view2D);
+}
+function nmCtxNow() { return { viewCh: S.viewCh, view3: S3.view, view2D: L2.mode }; }
+/* =========================================================================
+   Ink : moteur d'encrage à part. Le trait est une forme continue (pas d'empreintes) :
+   épaisseur à la pression, pointes effilées en direct, plume ronde ou plate (ruban qui se tord).
+   Il se dessine dans le masque du trait, donc couleurs, canaux, calques, zones et raccords marchent tels quels.
+   ========================================================================= */
+const INK_DEF = { type: 'pen', minW: 0.15, taperIn: 0.5, taperOut: 1, smooth: 0.5, pressure: true, nibAngle: 45, nibRatio: 0.12, follow: false, twist: 0 };
+const INKPRESETS = [
+  { name: 'Stylo studio', type: 'pen', minW: 0.15, taperIn: 0.6, taperOut: 1.2, smooth: 0.55, pressure: true },
+  { name: 'Stylo technique', type: 'pen', minW: 1, taperIn: 0, taperOut: 0, smooth: 0.35, pressure: false },
+  { name: 'Pinceau à encre', type: 'pen', minW: 0.04, taperIn: 1.5, taperOut: 2.5, smooth: 0.7, pressure: true },
+  { name: 'Fil', type: 'pen', minW: 0.3, taperIn: 3, taperOut: 3, smooth: 0.8, pressure: true },
+  { name: 'Calligraphie', type: 'ribbon', minW: 0.6, taperIn: 0.2, taperOut: 0.4, smooth: 0.5, pressure: true, nibAngle: 45, nibRatio: 0.1, follow: false, twist: 0 },
+  { name: 'Ruban', type: 'ribbon', minW: 0.5, taperIn: 0.5, taperOut: 0.8, smooth: 0.6, pressure: true, nibAngle: 60, nibRatio: 0.15, follow: true, twist: 0 },
+  { name: 'Ruban torsadé', type: 'ribbon', minW: 0.7, taperIn: 0.4, taperOut: 0.8, smooth: 0.6, pressure: true, nibAngle: 30, nibRatio: 0.08, follow: true, twist: 0.8 },
+];
+let INK = { ...INK_DEF, ...INKPRESETS[0] };
+S.engine = 'brush';
+try { const s = JSON.parse(localStorage.getItem('pm_ink') || 'null'); if (s) { INK = { ...INK_DEF, ...s.ink }; if (s.engine === 'ink' && BTAB === 'ink') S.engine = 'ink'; } } catch (_) {}
+function inkSave() { try { localStorage.setItem('pm_ink', JSON.stringify({ ink: INK, engine: S.engine })); } catch (_) {} }
+const ease = t => Math.sin(clamp(t, 0, 1) * Math.PI / 2);
+function inkW(pt, D) { // largeur d'un point : pression, puis pointes effilées début / fin
+  const L = B.size, a = INK.taperIn * L, z = INK.taperOut * L;
+  let w = pt.w;
+  if (a > 0) w *= Math.max(0.04, ease(pt.d / a));
+  if (z > 0) w *= Math.max(0.04, ease((D - pt.d) / z));
+  return Math.max(0.35, w);
+}
+function inkBase(p) { return B.size * (INK.pressure ? lerp(INK.minW, 1, lutAt(PLUT.size, p)) : 1); }
+function inkStart(st, x, y, p) {
+  st.ink = { pts: [], sx: x, sy: y, rx: x, ry: y, D: 0, reg: null, dir: 0 };
+  inkPush(st, x, y, p); inkRedraw(st);
+}
+function inkPush(st, x, y, p) {
+  const k = st.ink, P = k.pts, last = P[P.length - 1];
+  let d = 0, dir = k.dir;
+  if (last) { const dx = x - last.x, dy = y - last.y, l = Math.hypot(dx, dy); if (l < 0.6) return false; d = last.d + l; dir = Math.atan2(dy, dx); if (P.length === 1) last.dir = dir; }
+  k.dir = dir; k.D = d;
+  const th = INK.nibAngle * Math.PI / 180 + (INK.follow ? dir : 0) + INK.twist * (p - 0.5) * Math.PI;
+  P.push({ x, y, w: inkBase(p), d, dir, th, p });
+  return true;
+}
+function inkTo(st, x, y, p) {
+  const k = st.ink, f = 1 - clamp(INK.smooth, 0, 0.95) * 0.97;
+  k.rx = x; k.ry = y;
+  k.sx += (x - k.sx) * f; k.sy += (y - k.sy) * f;
+  if (inkPush(st, k.sx, k.sy, p)) inkRedraw(st);
+}
+function inkEnd(st) { // le trait rattrape le stylet là où il s'est levé
+  const k = st.ink, last = k.pts[k.pts.length - 1]; if (!last) return;
+  const dx = k.rx - last.x, dy = k.ry - last.y, l = Math.hypot(dx, dy);
+  if (l > 1) { const n = Math.ceil(l / 3); for (let i = 1; i <= n; i++) inkPush(st, last.x + dx * i / n, last.y + dy * i / n, last.p); inkRedraw(st); }
+}
+// points intermédiaires (Catmull-Rom) entre les points i et i+1 : courbe lisse même quand le stylet va vite
+function inkSeg(P, i, D) {
+  const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(P.length - 1, i + 2)];
+  const n = Math.max(1, Math.ceil(Math.hypot(c.x - b.x, c.y - b.y) / 2)), out = [];
+  const wb = inkW(b, D), wc = inkW(c, D);
+  let dth = c.th - b.th; dth = Math.atan2(Math.sin(dth), Math.cos(dth));
+  for (let j = 0; j <= n; j++) {
+    const t = j / n, t2 = t * t, t3 = t2 * t;
+    const x = 0.5 * (2 * b.x + (-a.x + c.x) * t + (2 * a.x - 5 * b.x + 4 * c.x - d.x) * t2 + (-a.x + 3 * b.x - 3 * c.x + d.x) * t3);
+    const y = 0.5 * (2 * b.y + (-a.y + c.y) * t + (2 * a.y - 5 * b.y + 4 * c.y - d.y) * t2 + (-a.y + 3 * b.y - 3 * c.y + d.y) * t3);
+    out.push([x, y, lerp(wb, wc, t), b.th + dth * t]);
+  }
+  return out;
+}
+function inkSegBox(P, i, D) { const b = P[i], c = P[i + 1], r = Math.max(inkW(b, D), inkW(c, D)) * 0.75 + 3; return [Math.min(b.x, c.x) - r, Math.min(b.y, c.y) - r, Math.max(b.x, c.x) + r, Math.max(b.y, c.y) + r]; }
+function inkDrawSeg(g, pts) {
+  if (INK.type === 'ribbon') {
+    for (let j = 1; j < pts.length; j++) {
+      const [x0, y0, w0, t0] = pts[j - 1], [x1, y1, w1, t1] = pts[j];
+      const u0x = Math.cos(t0) * w0 / 2, u0y = Math.sin(t0) * w0 / 2, u1x = Math.cos(t1) * w1 / 2, u1y = Math.sin(t1) * w1 / 2;
+      g.beginPath(); g.moveTo(x0 + u0x, y0 + u0y); g.lineTo(x1 + u1x, y1 + u1y); g.lineTo(x1 - u1x, y1 - u1y); g.lineTo(x0 - u0x, y0 - u0y); g.closePath(); g.fill();
+    }
+    for (const [x, y, w, t] of pts) { g.beginPath(); g.ellipse(x, y, Math.max(0.5, w / 2), Math.max(0.5, w * INK.nibRatio / 2), t, 0, 6.2832); g.fill(); }
+  } else {
+    for (let j = 1; j < pts.length; j++) {
+      const [x0, y0, w0] = pts[j - 1], [x1, y1, w1] = pts[j];
+      g.lineWidth = (w0 + w1) / 2; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1 + 0.01, y1); g.stroke();
+    }
+  }
+}
+function ov1(a0, a1, b0, b1, P, wrap) { if (!wrap || a1 - a0 >= P || b1 - b0 >= P) return a0 <= b1 && b0 <= a1; const o = mod(a0 - b0, P); return o <= b1 - b0 || o + (a1 - a0) >= P; }
+// redessine la fin du trait : efface la zone touchée dans le masque, puis redessine tous les morceaux qui la croisent
+function inkRedraw(st) {
+  const k = st.ink, P = k.pts, D = k.D, n = P.length; if (!n) return;
+  const tailLen = INK.taperOut * B.size + B.size * 0.5;
+  let i0 = n - 1; while (i0 > 0 && D - P[i0].d < tailLen) i0--;
+  i0 = Math.max(0, i0 - 3);
+  let R = [Infinity, Infinity, -Infinity, -Infinity];
+  const grow = b => { R = [Math.min(R[0], b[0]), Math.min(R[1], b[1]), Math.max(R[2], b[2]), Math.max(R[3], b[3])]; };
+  if (n === 1) { const w = inkW(P[0], D) / 2 + 3; grow([P[0].x - w, P[0].y - w, P[0].x + w, P[0].y + w]); }
+  for (let i = i0; i < n - 1; i++) grow(inkSegBox(P, i, D));
+  const reg = R.slice(); if (k.reg) grow(k.reg); k.reg = reg;
+  const wx = S.wrapX || S.tiled, wy = S.wrapY || S.tiled;
+  const g = mctx; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#fff'; g.strokeStyle = '#fff'; g.lineCap = 'round'; g.lineJoin = 'round';
+  // morceaux de la zone, ramenés dans la texture
+  const [qx, qy] = wrapPos(R[0], R[1]), ddx = qx - R[0], ddy = qy - R[1];
+  for (const [ox, oy] of wrapOffsets(qx, qy, R[2] + ddx, R[3] + ddy)) {
+    const x0 = Math.max(0, Math.floor(R[0] + ddx + ox)), y0 = Math.max(0, Math.floor(R[1] + ddy + oy)), x1 = Math.min(S.W, Math.ceil(R[2] + ddx + ox)), y1 = Math.min(S.H, Math.ceil(R[3] + ddy + oy));
+    if (x1 <= x0 || y1 <= y0) continue;
+    g.save(); g.beginPath(); g.rect(x0, y0, x1 - x0, y1 - y0); g.clip(); g.clearRect(x0, y0, x1 - x0, y1 - y0);
+    for (let i = 0; i < Math.max(1, n - 1); i++) {
+      const bx = n === 1 ? [P[0].x - 1, P[0].y - 1, P[0].x + 1, P[0].y + 1] : inkSegBox(P, i, D);
+      if (!ov1(bx[0], bx[2], R[0], R[2], S.W, wx) || !ov1(bx[1], bx[3], R[1], R[3], S.H, wy)) continue;
+      const pts = n === 1 ? [[P[0].x, P[0].y, inkW(P[0], D), P[0].th]] : inkSeg(P, i, D);
+      const [sx, sy] = wrapPos(bx[0], bx[1]);
+      for (const [px, py] of wrapOffsets(sx, sy, bx[2] + sx - bx[0], bx[3] + sy - bx[1])) {
+        g.setTransform(1, 0, 0, 1, sx - bx[0] + px, sy - bx[1] + py);
+        if (n === 1) { const [x, y, w, t] = pts[0]; g.beginPath(); if (INK.type === 'ribbon') g.ellipse(x, y, w / 2, Math.max(0.5, w * INK.nibRatio / 2), t, 0, 6.2832); else g.arc(x, y, w / 2, 0, 6.2832); g.fill(); }
+        else inkDrawSeg(g, pts);
+        g.setTransform(1, 0, 0, 1, 0, 0);
+      }
+    }
+    g.restore();
+    addRect(st.pending, x0, y0, x1 - x0, y1 - y0);
+  }
+  g.restore();
+}
+// aperçu d'une encre (vignette de la liste)
+function inkPreview(cv, ink) {
+  const save = INK, sz = B.size; INK = { ...INK_DEF, ...ink }; B.size = cv.height * 0.5;
+  const g = cv.getContext('2d'), W = cv.width, H = cv.height; g.clearRect(0, 0, W, H);
+  const P = [], N = 60; let d = 0;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, x = 8 + t * (W - 16), y = H / 2 + Math.sin(t * Math.PI * 2) * H * 0.22, p = 0.35 + 0.65 * Math.sin(t * Math.PI);
+    if (P.length) d += Math.hypot(x - P[P.length - 1].x, y - P[P.length - 1].y);
+    const dir = P.length ? Math.atan2(y - P[P.length - 1].y, x - P[P.length - 1].x) : 0;
+    P.push({ x, y, w: inkBase(p), d, dir, th: INK.nibAngle * Math.PI / 180 + (INK.follow ? dir : 0) + INK.twist * (p - 0.5) * Math.PI, p });
+  }
+  g.fillStyle = g.strokeStyle = '#d9dbe2'; g.lineCap = 'round';
+  for (let i = 0; i < P.length - 1; i++) inkDrawSeg(g, inkSeg(P, i, d));
+  INK = save; B.size = sz;
+}
+function setEngine(e) {
+  S.engine = e;
+  if (e === 'ink') { if (B.nm) B.nm = false; B.wet = false; if (S.tool !== 'brush' && S.tool !== 'eraser') setTool('brush'); }
+  inkSave(); syncBrushUI();
+}
+function applyInk(ink, key, name) { INK = { ...INK_DEF, ...ink }; blKey = key; setEngine('ink'); renderBrushList(); if (name) toast('Encre : ' + name, 900); }
+function saveInk() {
+  const name = prompt('Nom de l\'encre :', 'Mon encre ' + (USERB.filter(u => u.kind === 'ink').length + 1)); if (!name) return;
+  const u = { id: Date.now().toString(36), name, kind: 'ink', s: { ...INK } };
+  USERB.push(u); saveUserB(); blKey = 'u:' + u.id; renderBrushList(); toast('Encre enregistrée : ' + name);
+}
+function renderInkList(L) {
+  // réglages de l'encre courante
+  const box = el('div', { class: 'inkSet' }), rows = [];
+  const sl = o => { const r = slider(box, o); rows.push(r); return r; };
+  const ch = (label, key, title) => { const i = el('input', { type: 'checkbox' }); i.checked = !!INK[key]; i.onchange = () => { INK[key] = i.checked; inkSave(); renderBrushList(); }; box.append(el('label', { class: 'chk', title }, i, ' ' + label)); };
+  const ty = el('div', { class: 'seg inkType' }, ...[['pen', 'Plume ronde'], ['ribbon', 'Plume plate']].map(([t, lb]) => { const b = el('button', { class: INK.type === t ? 'on' : '' }, lb); b.onclick = () => { INK.type = t; inkSave(); renderBrushList(); }; return b; }));
+  box.append(ty);
+  sl({ label: 'Épaisseur min.', min: 0, max: 1, step: 0.01, fmt: pct, scale: 0.01, get: () => INK.minW, set: v => { INK.minW = v; inkSave(); }, title: 'Épaisseur quand on appuie à peine (100 % = la pression ne change rien)' });
+  sl({ label: 'Effilé début', min: 0, max: 4, step: 0.05, get: () => INK.taperIn, set: v => { INK.taperIn = v; inkSave(); }, title: 'Longueur de la pointe au début du trait, en tailles de pinceau' });
+  sl({ label: 'Effilé fin', min: 0, max: 4, step: 0.05, get: () => INK.taperOut, set: v => { INK.taperOut = v; inkSave(); }, title: 'Longueur de la pointe à la fin du trait, visible en direct' });
+  sl({ label: 'Lissage', min: 0, max: 0.95, step: 0.01, fmt: pct, scale: 0.01, get: () => INK.smooth, set: v => { INK.smooth = v; inkSave(); }, title: 'Le trait se plie comme un fil au lieu de suivre chaque tremblement' });
+  ch('Pression → épaisseur', 'pressure');
+  if (INK.type === 'ribbon') {
+    sl({ label: 'Angle plume', min: -90, max: 90, step: 1, get: () => INK.nibAngle, set: v => { INK.nibAngle = v; inkSave(); } });
+    sl({ label: 'Finesse', min: 0.02, max: 1, step: 0.01, fmt: pct, scale: 0.01, get: () => INK.nibRatio, set: v => { INK.nibRatio = v; inkSave(); }, title: 'Épaisseur de la plume vue de profil' });
+    sl({ label: 'Torsion', min: 0, max: 1, step: 0.01, fmt: pct, scale: 0.01, get: () => INK.twist, set: v => { INK.twist = v; inkSave(); }, title: 'La plume tourne avec la pression : le ruban se tord' });
+    ch('Suit le trait', 'follow', 'La plume tourne avec la direction du trait');
+  }
+  const sv = el('button', { title: 'Enregistrer cette encre dans « Mes encres »' }, 'Enregistrer l\'encre…'); sv.onclick = saveInk;
+  box.append(el('div', { class: 'blbar' }, sv));
+  L.append(el('div', { class: 'bl-g' }, el('span', {}, 'Réglages de l\'encre')), box);
+  const item = (key, name, ink, onDel) => {
+    const cv = mkCanvas(220, 40); cv.className = 'st'; inkPreview(cv, ink);
+    const it = el('div', { class: 'bl-i ink' + (S.engine === 'ink' && blKey === key ? ' on' : ''), title: name + (onDel ? ' — clic droit : supprimer' : '') }, el('div', { class: 'nm' }, name), cv);
+    it.onclick = () => applyInk(ink, key, name);
+    it.oncontextmenu = e => { e.preventDefault(); onDel && onDel(); };
+    return it;
+  };
+  L.append(el('div', { class: 'bl-g' }, el('span', {}, 'Encres')));
+  INKPRESETS.forEach((p, i) => L.append(item('k:' + i, p.name, p)));
+  const mine = USERB.filter(u => u.kind === 'ink');
+  if (mine.length) {
+    L.append(el('div', { class: 'bl-g' }, el('span', {}, 'Mes encres')));
+    for (const u of mine) L.append(item('u:' + u.id, u.name, u.s, () => { if (!confirm('Supprimer l\'encre « ' + u.name + ' » ?')) return; USERB.splice(USERB.indexOf(u), 1); saveUserB(); renderBrushList(); }));
+  }
+}
+function applyNmPreset(p) {
+  if (S.engine === 'ink') setEngine('brush');
+  resetBrushKeep(); for (const k in p) if (k !== 'name') B[k] = p[k]; B.abrId = null;
+  buildTip(); syncBrushUI(); nmContext(null); toast('Brush normale : ' + p.name, 900);
+}
+function curBrushName() {
+  if (blKey.startsWith('u:')) return (USERB.find(x => 'u:' + x.id === blKey) || {}).name;
+  if (blKey.startsWith('p:')) return (PRESETS[+blKey.slice(2)] || {}).name;
+  if (blKey.startsWith('n:')) return (NMPRESETS[+blKey.slice(2)] || {}).name;
+  if (blKey.startsWith('a:')) return (ABRLIB.find(b => 'a:' + b.id === blKey) || {}).name;
+  return null;
+}
+// Classique ⇄ Normal : on garde la pointe et la dynamique, on active / coupe les normales
+function convertBrush() {
+  const toN = !B.nm, s = brushSnapshot(); s.nm = toN;
+  const u = { id: Date.now().toString(36), name: (curBrushName() || 'Brush') + (toN ? ' (normale)' : ' (classique)'), s, kind: toN ? 'normal' : 'classic' };
+  if (toN) u.ctx = { viewCh: B.nmTarget === 'normal' ? 'normal' : 'color' };
+  if (B.tip === 'custom' && customTipSrc && !B.abrId) { u.tipImg = customTipSrc.toDataURL(); u.tipN = customTipSrc.width; }
+  USERB.push(u); saveUserB(); B.nm = toN; blKey = 'u:' + u.id;
+  setBTab(u.kind); syncBrushUI(); if (toN) nmContext(u.ctx);
+  toast(`Convertie en brush ${toN ? 'normale' : 'classique'} : ${u.name}`, 1800);
+}
+
 // dessine un trait d'aperçu avec la forme courante (tipCanvas) et les réglages courants
 function drawStrokePreview(cv, sz) {
   const x = cv.getContext('2d'), W = cv.width, H = cv.height;
@@ -3239,6 +3597,8 @@ function abrTipCanvas(b) {
   x.imageSmoothingQuality = 'high'; x.drawImage(abrAlphaCanvas(b), (n - b.w * k) / 2, (n - b.h * k) / 2, b.w * k, b.h * k); return c;
 }
 function applyUserBrush(u, silent) {
+  if (!silent && S.engine === 'ink') setEngine('brush');
+  if (!silent && ubKind(u) === 'normal') setTimeout(() => nmContext(u.ctx), 0);
   const keepSize = B.size;
   resetBrushKeep();
   const saved = JSON.parse(JSON.stringify(u.s));
@@ -3291,11 +3651,22 @@ function blItem(key, name, mk, onPick, onCtx) {
 function renderBrushList() {
   const L = $('#brushList'); if (!L) return;
   const sc = L.scrollTop; L.innerHTML = '';
+  const delU = u => () => { if (!confirm('Supprimer la brush « ' + u.name + ' » ?')) return; USERB.splice(USERB.indexOf(u), 1); saveUserB(); blCache.delete('u:' + u.id); renderBrushList(); };
+  if (BTAB === 'normal') {
+    L.append(el('div', { class: 'bl-g' }, el('span', {}, 'Normales')));
+    NMPRESETS.forEach((p, i) => L.append(blItem('n:' + i, p.name, () => { for (const k in p) if (k !== 'name') B[k] = p[k]; B.abrId = null; }, () => applyNmPreset(p))));
+    const mine = USERB.filter(u => ubKind(u) === 'normal');
+    if (mine.length) { L.append(el('div', { class: 'bl-g' }, el('span', {}, 'Mes brushes normales'))); for (const u of mine) L.append(blItem('u:' + u.id, u.name, () => applyUserBrush(u, true), () => applyUserBrush(u), delU(u))); }
+    else L.append(el('p', { class: 'note' }, 'Pour faire une brush normale à partir d\'une brush classique : ouvre ses réglages et clique « → Normale ».'));
+    L.scrollTop = sc; updateBrushWinPrev(); return;
+  }
+  if (BTAB === 'ink') { renderInkList(L); L.scrollTop = sc; updateBrushWinPrev(); return; }
   L.append(el('div', { class: 'bl-g' }, el('span', {}, 'Préréglages')));
-  PRESETS.forEach((p, i) => L.append(blItem('p:' + i, p.name, () => { for (const k in p) if (k !== 'name' && k !== 'title') B[k] = p[k]; if (p.angle == null) B.angle = 0; B.abrId = null; }, () => applyPreset(p))));
-  if (USERB.length) {
+  PRESETS.forEach((p, i) => L.append(blItem('p:' + i, p.name, () => { for (const k in p) if (k !== 'name' && k !== 'title') B[k] = p[k]; if (p.angle == null) B.angle = 0; B.abrId = null; B.nm = false; }, () => applyPreset(p))));
+  const mineC = USERB.filter(u => ubKind(u) === 'classic');
+  if (mineC.length) {
     L.append(el('div', { class: 'bl-g' }, el('span', {}, 'Mes brushes')));
-    for (const u of USERB) L.append(blItem('u:' + u.id, u.name, () => applyUserBrush(u, true), () => applyUserBrush(u), () => {
+    for (const u of mineC) L.append(blItem('u:' + u.id, u.name, () => applyUserBrush(u, true), () => applyUserBrush(u), () => {
       if (!confirm('Supprimer la brush « ' + u.name + ' » ?')) return;
       USERB.splice(USERB.indexOf(u), 1); saveUserB(); blCache.delete('u:' + u.id); renderBrushList();
     }));
@@ -3311,21 +3682,23 @@ function renderBrushList() {
       L.append(g);
     }
     if (!open) continue;
-    L.append(blItem('a:' + b.id, b.name, () => { customTipSrc = abrTipCanvas(b); B.tip = 'custom'; B.abrId = b.id; if (b.spacing > 0) B.spacing = clamp(b.spacing, 0.02, 2); }, () => useAbr(b)));
+    L.append(blItem('a:' + b.id, b.name, () => { customTipSrc = abrTipCanvas(b); B.tip = 'custom'; B.abrId = b.id; B.nm = false; if (b.spacing > 0) B.spacing = clamp(b.spacing, 0.02, 2); }, () => useAbr(b)));
   }
   L.scrollTop = sc;
   updateBrushWinPrev();
 }
 function saveCurrentBrush() {
   const name = prompt('Nom de la brush :', 'Ma brush ' + (USERB.length + 1)); if (!name) return;
-  const u = { id: Date.now().toString(36), name, s: brushSnapshot() };
+  const u = { id: Date.now().toString(36), name, s: brushSnapshot(), kind: B.nm ? 'normal' : 'classic' };
+  if (B.nm) u.ctx = nmCtxNow();
   if (B.tip === 'custom' && customTipSrc && !B.abrId) { u.tipImg = customTipSrc.toDataURL(); u.tipN = customTipSrc.width; }
-  USERB.push(u); saveUserB(); blKey = 'u:' + u.id; renderBrushList(); toast('Brush enregistrée : ' + name);
+  USERB.push(u); saveUserB(); blKey = 'u:' + u.id; setBTab(u.kind); toast('Brush enregistrée : ' + name + (B.nm ? ' (onglet Normal)' : ''));
 }
 function updateCurrentBrush() {
   if (!blKey.startsWith('u:')) { saveCurrentBrush(); return; }
   const u = USERB.find(x => 'u:' + x.id === blKey); if (!u) return;
-  u.s = brushSnapshot(); if (B.tip === 'custom' && customTipSrc && !B.abrId) { u.tipImg = customTipSrc.toDataURL(); u.tipN = customTipSrc.width; } else { delete u.tipImg; }
+  u.s = brushSnapshot(); u.kind = B.nm ? 'normal' : 'classic'; if (B.nm) u.ctx = nmCtxNow(); else delete u.ctx;
+  if (B.tip === 'custom' && customTipSrc && !B.abrId) { u.tipImg = customTipSrc.toDataURL(); u.tipN = customTipSrc.width; } else { delete u.tipImg; }
   saveUserB(); blCache.delete(blKey); renderBrushList(); toast('Brush mise à jour : ' + u.name);
 }
 let bwPrevT = 0;
@@ -3434,7 +3807,7 @@ function nmTexUI() {
 }
 function nmSyncUI() {
   if (!$('#secNm')) return;
-  $('#nmOn').checked = B.nm; $('#nmGPerDab').checked = B.nmGPerDab; $('#nmSnapLive').checked = B.nmSnapLive;
+  $('#nmOn').checked = B.nm; if ($('#bwConv')) $('#bwConv').textContent = B.nm ? '→ Classique' : '→ Normale'; $('#nmGPerDab').checked = B.nmGPerDab; $('#nmSnapLive').checked = B.nmSnapLive;
   if (!NM_MODES.some(m => m[0] === B.nmMode)) B.nmMode = 'flat'; // modes retirés (biseau, dôme)
   for (const k of ['nmTarget', 'nmMode', 'nmBlend', 'nmDir', 'nmEvoType', 'nmEvoBase']) $('#' + k).value = B[k];
   PLUT.prof = curveLUT(B.nmProfCurve); nmVis(); nmPrevSoon();
@@ -3503,7 +3876,8 @@ function setupBrushUI() {
   const close = el('button', { class: 'ghost', title: 'Fermer (Échap)' }, '×'); close.onclick = () => openBrushWin(false);
   const save = el('button', { id: 'bwSave', title: 'Enregistrer ces réglages dans « Mes brushes »' }, 'Enregistrer…'); save.onclick = updateCurrentBrush;
   const saveNew = el('button', { class: 'ghost', title: 'Enregistrer comme nouvelle brush' }, '+'); saveNew.onclick = saveCurrentBrush;
-  const head = el('div', { class: 'bwh' }, el('span', { id: 'bwName' }, 'Réglages de la brush'), el('span', { class: 'grow' }), save, saveNew, close);
+  const conv = el('button', { class: 'ghost', id: 'bwConv', title: 'Faire une copie de cette brush dans l\'autre famille (Classique ⇄ Normal) : même pointe, même dynamique, normales activées ou coupées' }, '→ Normale'); conv.onclick = convertBrush;
+  const head = el('div', { class: 'bwh' }, el('span', { id: 'bwName' }, 'Réglages de la brush'), el('span', { class: 'grow' }), conv, save, saveNew, close);
   const prev = mkCanvas(640, 108); prev.id = 'bwPrev'; prev.className = 'bwprev';
   const win = el('div', { id: 'brushWin' }, head, prev, tbar, body);
   tabs.forEach(([n, secs], i) => {
@@ -3528,19 +3902,21 @@ function setupBrushUI() {
   secPresets.id = 'secBL'; secPresets.innerHTML = '';
   const edit = el('button', { title: 'Ouvrir les réglages de la brush (double-clic sur une brush, ou touche Entrée)' }, 'Modifier…'); edit.onclick = () => openBrushWin();
   secPresets.append(el('h3', {}, 'Brushes', el('span', { class: 'grow' }), edit));
+  secPresets.append(el('div', { class: 'seg', id: 'bTabs' }, ...[['classic', 'Classique', 'Brushes à la Photoshop, ABR'], ['normal', 'Normal', 'Brushes de normal map : les choisir active la peinture de normales'], ['ink', 'Ink', 'Encrage : traits lisses et continus']].map(([t, lb, ti]) => { const b = el('button', { title: ti, class: BTAB === t ? 'on' : '' }, lb); b.dataset.t = t; b.onclick = () => setBTab(t); return b; })));
   const q = el('div'); secPresets.append(q);
   rowsAll.push(slider(q, brushRowsDef[0]), slider(q, brushRowsDef[1]));
   secPresets.append(el('div', { id: 'blDrop' }, el('div', {}, 'Dépose tes brushes ici', el('br'), el('small', {}, '.abr ou .pmb · ou une image PNG pour une forme'))));
   secPresets.append(el('div', { id: 'brushList' }));
   const bA = el('button', { title: 'Charger des brushes Photoshop (.abr) — ou glisser-déposer les fichiers' }, '+ Brushes .abr'); bA.onclick = pickAbr;
   const bS = el('button', { title: 'Enregistrer la brush actuelle dans « Mes brushes »' }, 'Enregistrer…'); bS.onclick = saveCurrentBrush;
-  secPresets.append(el('div', { class: 'blbar' }, bA, bS));
+  secPresets.append(el('div', { class: 'blbar', style: BTAB === 'ink' ? 'display:none' : '' }, bA, bS));
   $('#abrLib').style.display = 'none'; $('#bAbrClear').style.display = 'none';
   $('#abrBar').style.display = '';
   left.innerHTML = ''; left.append(secPresets);
   renderBrushList();
 }
 function applyPreset(p) {
+  if (S.engine === 'ink') setEngine('brush');
   resetBrushKeep();
   for (const k in p) if (k !== 'name' && k !== 'title') B[k] = p[k];
   buildTip(); syncBrushUI(); toast('Brush : ' + p.name, 900);
@@ -3839,6 +4215,9 @@ function setTool(t) {
 }
 document.querySelectorAll('.tool[data-tool]').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
 $('#tFill').addEventListener('click', fillChannels);
+$('#tLazy').onclick = () => setLazy(!S.lazyOn); $('#tLazy').oncontextmenu = e => { e.preventDefault(); lazyPop(); };
+{ let t = 0; $('#tLazy').addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; t = setTimeout(() => { t = -1; lazyPop(); }, 480); }); $('#tLazy').addEventListener('pointerup', e => { if (t === -1) { e.preventDefault(); setTimeout(() => setLazy(!S.lazyOn), 0); } clearTimeout(t); t = 0; }); }
+setLazy(S.lazyOn);
 $('#tSwapView').addEventListener('click', () => setView(ORDER[(ORDER.indexOf(S.viewCh) + 1) % ORDER.length]));
 
 function updateStatus() {
@@ -3876,6 +4255,23 @@ new ResizeObserver(() => { resize3D(); need2D = true; }).observe($('#views'));
 /* =========================================================================
    Dialogs
    ========================================================================= */
+/* ---- réglages du logiciel (⚙) : préférences de l'utilisateur, gardées dans le navigateur ---- */
+try { S.pickRelease = localStorage.getItem('pm_pickRelease') !== '0'; } catch (_) { S.pickRelease = true; }
+let altCombo = false;
+function dlgPrefs() {
+  const radio = (name, val, label, sub, cur, on) => { const i = el('input', { type: 'radio', name }); i.checked = cur === val; i.onchange = () => i.checked && on(val); return el('label', { class: 'prefOpt' }, i, el('span', {}, el('b', {}, label), sub ? el('small', {}, sub) : '')); };
+  const setPick = v => { S.pickRelease = v; try { localStorage.setItem('pm_pickRelease', v ? '1' : '0'); } catch (_) {} };
+  let gl = true; try { gl = localStorage.getItem('pm_gl2d') !== '0'; } catch (_) {}
+  const glc = el('input', { type: 'checkbox' }); glc.checked = gl;
+  glc.onchange = () => { try { localStorage.setItem('pm_gl2d', glc.checked ? '1' : '0'); } catch (_) {} setView2D(L2.mode); need2D = true; };
+  modal('Réglages', el('div', { class: 'prefs' },
+    el('h4', {}, 'Pipette (Alt maintenu)'),
+    radio('pk', true, 'Prendre la couleur en relâchant Alt', 'L\'anneau montre la couleur visée ; on relâche Alt et c\'est pris, sans cliquer.', S.pickRelease, setPick),
+    radio('pk', false, 'Seulement en cliquant', 'Alt affiche l\'anneau ; il faut cliquer pour prendre la couleur.', S.pickRelease, setPick),
+    el('h4', {}, 'Affichage'),
+    el('label', { class: 'chk' }, glc, ' Vue 2D par la carte graphique (recommandé, surtout sur iPad)')
+  ), [{ label: 'Fermer', primary: true }]);
+}
 function modal(title, body, buttons) {
   const foot = el('div', { class: 'foot' });
   const ov = el('div', { class: 'ov' }, el('div', { class: 'modal' }, el('h2', {}, title), el('div', { class: 'body' }, body), foot));
@@ -3886,7 +4282,7 @@ function modal(title, body, buttons) {
 }
 function sizeSelect(val) { const s = el('select'); for (const n of SIZES) s.append(el('option', { value: n }, n + ' px')); s.value = val; return s; }
 /* ---- version : affichée en bas à droite ; en ligne, l'appli vérifie s'il y a plus récent sur le serveur ---- */
-const APP_BUILD = '2026-12-10 01:35';
+const APP_BUILD = '2026-12-10 17:30';
 $('#stVer').textContent = 'v ' + APP_BUILD;
 let updShown = false;
 async function checkUpdate() {
@@ -3929,7 +4325,7 @@ function applyProjectPreset(key, opt = {}) {
   if (!t) return;
   if (opt.channels !== false) for (const id of ORDER) CH[id].paint = t.paint.includes(id);
   if (t.after && opt.brush !== false) t.after();
-  if (opt.brush !== false) { Object.assign(B, JSON.parse(JSON.stringify(t.brush))); syncBrushUI(); }
+  if (opt.brush !== false) { Object.assign(B, JSON.parse(JSON.stringify(t.brush))); syncBrushUI(); if (typeof setBTab === 'function') setBTab(B.nm ? 'normal' : BTAB === 'normal' ? 'classic' : BTAB); }
   S.viewCh = t.view; setView2D(t.v2);
   S3.view = t.v3; $('#view3Sel').value = t.v3; applyMaterial();
   renderChannels(); updateStatus(); need2D = true;
@@ -3979,10 +4375,10 @@ function dlgResize() {
 function dlgHelp() {
   const k = (a, b) => [el('div', {}, ...a.split(' ').map(x => el('kbd', {}, x))), el('div', {}, b)];
   modal('Raccourcis', el('div', { class: 'keys' },
-    ...k('B', 'Pinceau'), ...k('E', 'Gomme (revient à la valeur de fond)'), ...k('S', 'Estompe'), ...k('R', 'Flou'), ...k('I', 'Pipette (ou Alt maintenu)'),
+    ...k('B', 'Pinceau'), ...k('E', 'Gomme (revient à la valeur de fond)'), ...k('S', 'Estompe'), ...k('R', 'Flou'), ...k('I', 'Pipette (ou Alt maintenu : la couleur est prise en relâchant Alt — modifiable dans ⚙ Réglages)'),
     ...k('G', 'Remplir les canaux cochés'), ...k('[ ]', 'Taille du brush'), ...k('Maj+[ Maj+]', 'Dureté'), ...k('1 … 9 0', 'Opacité 10 … 90 %, 100 %'),
-    ...k('Ctrl+Z', 'Annuler'), ...k('Ctrl+Y Ctrl+Maj+Z', 'Rétablir'), ...k('Espace', 'Déplacer la vue (maintenir)'), ...k('F', 'Recadrer'),
-    ...k('T', 'Vue tuilée on/off'), ...k('U', 'UV du modèle en filigrane'), ...k('Page↑ Page↓', 'UDIM : tuile précédente / suivante'), ...k('C', 'Canal suivant en 2D'), ...k('P', 'Peindre en 3D on/off'), ...k('Tab', 'Masquer les panneaux'), ...k('²', 'Mode épuré'),
+    ...k('Ctrl+Z', 'Annuler'), ...k('Ctrl+Y Ctrl+Maj+Z', 'Rétablir'), ...k('Espace', 'Déplacer la vue (maintenir)'), ...k('Maj+Espace', 'Tourner la vue (glisser) — aussi Maj+molette, deux doigts sur iPad'), ...k('F', 'Recadrer'),
+    ...k('T', 'Vue tuilée on/off'), ...k('U', 'UV du modèle en filigrane'), ...k('Q', 'Lazy mouse on/off (clic droit sur son bouton pour la corde)'), ...k('Page↑ Page↓', 'UDIM : tuile précédente / suivante'), ...k('C', 'Canal suivant en 2D'), ...k('P', 'Peindre en 3D on/off'), ...k('Tab', 'Masquer les panneaux'), ...k('²', 'Mode épuré'),
     ...k('Ctrl+S', 'Enregistrer le projet'), ...k('Ctrl+O', 'Ouvrir'), ...k('Ctrl+E', 'Exporter'), ...k('Ctrl+N', 'Nouveau'), ...k('Maj+Tab', 'Palette rapide sous la souris : roue, teinte / saturation / valeur, opacité, taille (iPad : appui long d\'un doigt)'),
     ...k('K', 'Découpe trim sheet (Maj+clic = coupe verticale)'), ...k('Entrée', 'Valider la découpe'),
     ...k('Ctrl+clic', 'Isoler la zone cliquée, avec n\'importe quel outil (2D ou 3D)'), ...k('Z', 'Maintenir + clic : isoler une zone puis revenir à l\'outil'), ...k('Échap', 'Libérer la zone')),
@@ -4463,9 +4859,9 @@ $('#bToGray').onclick = dlgToGray; $('#bToNormal').onclick = dlgToNormal;
 document.querySelectorAll('#seg2D button').forEach(b => b.onclick = () => setView2D(b.dataset.v)); setView2D(L2.mode);
 $('#bAuto').onclick = () => { if (AUTO.dir && !AUTO.perm) autoRegrant(); dlgAuto(); }; $('#stAuto').onclick = $('#bAuto').onclick;
 autoInit();
-$('#bUndo').onclick = undo; $('#bRedo').onclick = redo; $('#bHelp').onclick = dlgHelp;
+$('#bUndo').onclick = undo; $('#bRedo').onclick = redo; $('#bHelp').onclick = dlgHelp; $('#bPrefs').onclick = dlgPrefs;
 $('#bPanels').onclick = togglePanels;
-$('#bFit').onclick = fitView;
+$('#bFit').onclick = fitView; $('#bRot').onclick = resetRot;
 $('#bTiled').onclick = () => { S.tiled = !S.tiled; $('#bTiled').classList.toggle('on', S.tiled); need2D = true; };
 $('#bUV').onclick = () => setUV(!UVW.on); $('#bUV').classList.toggle('on', UVW.on);
 $('#wrapX').onchange = e => S.wrapX = e.target.checked; $('#wrapY').onchange = e => S.wrapY = e.target.checked;
@@ -4583,7 +4979,7 @@ function initPanels() {
     document.body.classList.add('touchUI');
     const menu = el('div', { id: 'hdrMenu' }), btn = el('button', { id: 'bMenu', title: 'Fichier, import, conversions' }, '☰ Fichier');
     $('.brand').after(btn);
-    for (const id of ['bNew', 'projSel', 'bOpen', 'bSave', 'bAuto', '-', 'bImport', 'bResize', 'bToGray', 'bToNormal']) menu.append(id === '-' ? el('div', { class: 'sep' }) : $('#' + id));
+    for (const id of ['bNew', 'projSel', 'bOpen', 'bSave', 'bAuto', '-', 'bImport', 'bResize', 'bToGray', 'bToNormal', '-', 'bPrefs']) menu.append(id === '-' ? el('div', { class: 'sep' }) : $('#' + id));
     document.body.append(menu);
     const hdr = $('header'); for (const sp of [...hdr.querySelectorAll(':scope > .sep')]) { if (sp.previousElementSibling === btn || sp.nextElementSibling === $('#bExport')) sp.remove(); }
     btn.onclick = e => { e.stopPropagation(); menu.classList.toggle('open'); };
@@ -4631,7 +5027,8 @@ window.addEventListener('keydown', e => {
   if (e.key === 'Control' || e.key === 'Meta') { V.ctrl = true; needCur = true; }
   const tag = (e.target.tagName || '').toLowerCase();
   const typing = (tag === 'input' && !['range', 'checkbox', 'color'].includes(e.target.type)) || tag === 'select' || tag === 'textarea';
-  if (e.key === 'Alt') { altDown = true; e.preventDefault(); need2D = true; c2d.style.cursor = 'copy'; }
+  if (e.key === 'Alt') { if (!e.repeat) altCombo = false; altDown = true; e.preventDefault(); need2D = true; needCur = true; c2d.style.cursor = 'none'; }
+  else if (altDown) altCombo = true;
   if (typing) return;
   const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
   if (ctrl) {
@@ -4659,9 +5056,10 @@ window.addEventListener('keydown', e => {
   if (e.key === 'Escape' && TS.selPt) { tsFree(); return; }
   if (e.key === 'Shift' && S.tool === 'cut') { V.shift = true; needCur = true; }
   if (k === 'l' && !e.ctrlKey && !e.metaKey) { setView2D(L2.mode === 'lit' ? 'map' : 'lit'); toast('Vue 2D : ' + (L2.mode === 'lit' ? 'rendu final' : 'map ' + CH[S.viewCh].name), 900); return; }
-  if (k === 'n' && !e.ctrlKey && !e.metaKey) { B.nm = !B.nm; nmSyncUI(); toast('Peinture de normales ' + (B.nm ? 'activée' : 'désactivée'), 900); return; }
+  if (k === 'n' && !e.ctrlKey && !e.metaKey) { if (S.engine === 'ink') setEngine('brush'); B.nm = !B.nm; nmSyncUI(); setBTab(B.nm ? 'normal' : 'classic'); toast('Peinture de normales ' + (B.nm ? 'activée' : 'désactivée'), 900); return; }
   if (k === 'w' && !e.ctrlKey && !e.metaKey) { B.wet = !B.wet; $('#wetOn').checked = B.wet; toast('Mélange ' + (B.wet ? 'activé' : 'désactivé'), 900); return; }
   if (k === 'z') { if (!e.repeat && S.tool !== 'zone') { zHold.on = true; zHold.t = performance.now(); zHold.prev = S.tool; zHold.picked = false; setTool('zone'); V.ctrl = false; } return; }
+  if (k === 'q') { setLazy(!S.lazyOn); toast('Lazy mouse ' + (S.lazyOn ? 'activé (corde ' + Math.round(S.lazy) + ' px)' : 'désactivé'), 900); return; }
   const map = { b: 'brush', e: 'eraser', s: 'smudge', r: 'blur', i: 'picker', k: 'cut' };
   if (map[k]) { setTool(map[k]); return; }
   if (k === 'g') fillChannels();
@@ -4682,7 +5080,11 @@ window.addEventListener('keyup', e => {
   if (e.key.toLowerCase() === 'z' && zHold.on) { zHold.on = false; if (S.tool === 'zone' && !zHold.picked && performance.now() - zHold.t > 300) setTool(zHold.prev === 'cut' ? 'cut' : lastPaintTool); }
   if (e.key === 'Shift') { V.shift = false; needCur = true; }
   if (e.code === 'Space') { spaceDown = false; c2d.style.cursor = 'crosshair'; }
-  if (e.key === 'Alt') { altDown = false; c2d.style.cursor = 'crosshair'; need2D = true; }
+  if (e.key === 'Alt') {
+    e.preventDefault();
+    if (altDown && S.pickRelease && !altCombo && V.inside && !stroke && !panning && !rotating) { const [tx, ty] = screenToTex(V.mx, V.my); pickAt(tx, ty); }
+    altDown = false; c2d.style.cursor = 'crosshair'; need2D = true; needCur = true;
+  }
 });
 window.addEventListener('blur', () => { spaceDown = altDown = false; });
 document.addEventListener('gesturestart', e => e.preventDefault());
