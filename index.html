@@ -348,11 +348,11 @@ body.simple.pinLayers #secLayers .note{display:none}
 
   <div id="main">
     <nav id="tools">
+      <button class="tool" data-tool="move" title="Sélection / transformer (A) : clic sur une image ou un trait = sélectionne son calque et affiche les poignées · clic ailleurs = valider"><svg viewBox="0 0 24 24"><path d="M5 3l13 8.5-6 1.2 3.6 6.8-2.6 1.4-3.6-6.9L5 18z" fill="currentColor" stroke-linejoin="round"/></svg></button>
       <button class="tool on" data-tool="brush" title="Pinceau (B)"><svg viewBox="0 0 24 24"><path d="M14.5 4.5l5 5L10 19c-1.2 1.2-3.6 1.5-6 1 .5-2.4.2-4.8 1.4-6z"/><path d="M12.5 6.5l5 5"/></svg></button>
       <button class="tool" data-tool="eraser" title="Gomme : ramène les canaux actifs à leur valeur de fond (E)"><svg viewBox="0 0 24 24"><path d="M8 20h12"/><path d="M4.5 15.5l9-9a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L11 19H8z"/><path d="M9 11l5 5"/></svg></button>
       <button class="tool" data-tool="smudge" title="Estompe / doigt (S)"><svg viewBox="0 0 24 24"><path d="M9 13V5.5a1.5 1.5 0 0 1 3 0V11"/><path d="M12 10.5a1.5 1.5 0 0 1 3 0V12"/><path d="M15 11.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a5 5 0 0 1-4-2l-3-4a1.5 1.5 0 0 1 2.3-2L9 15"/></svg></button>
       <button class="tool" data-tool="blur" title="Flou (R)"><svg viewBox="0 0 24 24"><path d="M12 3.5c3 4 5.5 7 5.5 10a5.5 5.5 0 0 1-11 0c0-3 2.5-6 5.5-10z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/></svg></button>
-      <button class="tool" data-tool="move" title="Déplacer / transformer (A) : clic sur une image ou un trait = sélectionne son calque et affiche les poignées · clic ailleurs = valider"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/><path d="M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg></button>
       <button class="tool" data-tool="cut" title="Découpe trim sheet (K) : réappuyer sur l’outil (ou K) = changer de sens · clic = bande horizontale · bouton ═/║ ou D = changer de sens · Maj+clic (ou un doigt posé) = l’autre sens · glisser = déplacer · double-clic = supprimer"><svg viewBox="0 0 24 24"><path d="M3 9h18"/><path d="M3 15h18"/><path d="M12 9v6"/><circle cx="6" cy="20" r="1.6"/><circle cx="18" cy="20" r="1.6"/></svg></button>
       <button class="tool" data-tool="zone" title="Choisir une zone à isoler (Z, ou Ctrl+clic avec n'importe quel outil) : on ne peint plus que dedans · Échap pour libérer"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1.5" stroke-dasharray="3 2"/><rect x="8" y="9" width="8" height="6" rx="1"/></svg></button>
       <button class="tool" data-tool="picker" title="Pipette (I ou Alt maintenu)"><svg viewBox="0 0 24 24"><path d="M14 6l4 4"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L17 9l-2-2z"/><path d="M15 8L6 17l-1 3 3-1 9-9"/></svg></button>
@@ -552,7 +552,7 @@ body.simple.pinLayers #secLayers .note{display:none}
   </footer>
 </div>
 <div id="simpleBar">
-  <button id="sbBrush" title="Pinceau">🖌</button><button id="sbEraser" title="Gomme">⌫</button>
+  <button id="sbMove" title="Sélection / transformer">➚</button><button id="sbBrush" title="Pinceau">🖌</button><button id="sbEraser" title="Gomme">⌫</button>
   <button id="sbColor" class="sw" title="Couleur"></button>
   <button id="sbLayers" title="Afficher / épingler les calques">☰</button>
   <button id="sbUndo" title="Annuler">↶</button><button id="sbRedo" title="Rétablir">↷</button>
@@ -4911,7 +4911,7 @@ function toggleSimple(on = !document.body.classList.contains('simple')) {
 }
 $('#bSimple').onclick = () => toggleSimple(true); $('#sbExit').onclick = () => toggleSimple(false);
 $('#sbUndo').onclick = undo; $('#sbRedo').onclick = redo;
-$('#sbBrush').onclick = () => setTool('brush'); $('#sbEraser').onclick = () => setTool('eraser');
+$('#sbMove').onclick = () => setTool('move'); $('#sbBrush').onclick = () => setTool('brush'); $('#sbEraser').onclick = () => setTool('eraser');
 $('#sbColor').onclick = () => $('#nativeCol').click();
 $('#nativeCol').addEventListener('input', () => setTimeout(() => $('#sbColor').style.background = CH.color.value, 30));
 let panelsHidden = false;
@@ -5059,26 +5059,36 @@ function xfDrawQuad(g, img, q, n) {
 }
 function xfRender(hq) {
   if (!XF.on) return;
+  // zone modifiée seulement : ancien cadre + nouveau cadre (au lieu de toute la texture à chaque mouvement)
   const q = XF.q, xs = q.map(p => p[0]), ys = q.map(p => p[1]);
   const bx0 = Math.min(...xs), bx1 = Math.max(...xs), by0 = Math.min(...ys), by1 = Math.max(...ys);
-  const offs = [];
+  const offs = [], rects = [];
   for (const ox of S.wrapX ? [-S.W, 0, S.W] : [0]) for (const oy of S.wrapY ? [-S.H, 0, S.H] : [0])
-    if (bx1 + ox > 0 && bx0 + ox < S.W && by1 + oy > 0 && by0 + oy < S.H) offs.push([ox, oy]);
-  const n = hq ? 40 : 14;
+    if (bx1 + ox > 0 && bx0 + ox < S.W && by1 + oy > 0 && by0 + oy < S.H) {
+      offs.push([ox, oy]);
+      const r = [Math.max(0, Math.floor(bx0 + ox) - 2), Math.max(0, Math.floor(by0 + oy) - 2), Math.min(S.W, Math.ceil(bx1 + ox) + 2), Math.min(S.H, Math.ceil(by1 + oy) + 2)];
+      if (r[2] > r[0] && r[3] > r[1]) rects.push(r);
+    }
+  const dirty = XF.full ? [[0, 0, S.W, S.H]] : rects.concat(XF.prev || []);
+  XF.full = false; XF.prev = rects;
+  const n = hq ? 40 : 10;
   for (const id in XF.src) {
     const lc = ensureLC(XF.L.ch[id]), g = lc.ctx;
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.filter = 'none';
-    g.clearRect(0, 0, S.W, S.H); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = hq ? 'high' : 'medium';
+    g.beginPath(); for (const r of dirty) g.rect(r[0], r[1], r[2] - r[0], r[3] - r[1]); g.clip();
+    for (const r of dirty) g.clearRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = hq ? 'high' : 'low';
     for (const [ox, oy] of offs) xfDrawQuad(g, XF.src[id], q.map(p => [p[0] + ox, p[1] + oy]), n);
     g.restore();
-    compRect(id, 0, 0, S.W, S.H);
+    for (const r of dirty) compRect(id, r[0], r[1], r[2] - r[0], r[3] - r[1]);
   }
-  need2D = true; needCur = true; texForce = true; need3D = true;
+  need2D = true; needCur = true;
+  if (hq) { texForce = true; need3D = true; } // la 3D suit au lâcher, pas à chaque image
 }
 function xfSoon() { if (XF.raf) return; XF.raf = requestAnimationFrame(() => { XF.raf = 0; xfRender(false); }); }
 function xfBegin(L, src, q, isNew) {
   const chs = Object.keys(src).map(id => ensureLC(L.ch[id]));
-  Object.assign(XF, { on: true, L, src, q, isNew, drag: null, hov: null, ed: beginEdit(chs) });
+  Object.assign(XF, { on: true, L, src, q, isNew, drag: null, hov: null, prev: null, full: true, ed: beginEdit(chs) });
   xfUI(); xfRender(true); fitIfOutside();
 }
 function fitIfOutside() { const c = xfC(XF.q); if (c[0] < 0 || c[1] < 0 || c[0] > S.W || c[1] > S.H) fitView(); }
