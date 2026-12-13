@@ -327,7 +327,7 @@ body.simple.pinLayers #secLayers .note{display:none}
     <button id="bSave" title="Enregistrer le projet (Ctrl+S)">Enregistrer</button>
     <button id="bAuto" class="ghost" title="Sauvegarde automatique : 3 fichiers en rotation">Autosave <span id="autoDot">●</span></button>
     <div class="sep"></div>
-    <button id="bImport" title="Importer une image dans le canal affiché en 2D">Importer image</button>
+    <button id="bImport" title="Importer une image en nouveau calque, à placer et transformer (aussi : glisser-déposer ou Ctrl+V)">Importer image</button>
     <button id="bResize" title="Changer la résolution">Résolution</button>
     <button id="bToGray" title="Convertir la couleur en niveaux de gris (Height, Roughness…), avec aperçu">Couleur → N&amp;B</button>
     <button id="bToNormal" title="Générer une normal map depuis la couleur, avec aperçu">Couleur → Normal</button>
@@ -352,7 +352,7 @@ body.simple.pinLayers #secLayers .note{display:none}
       <button class="tool" data-tool="eraser" title="Gomme : ramène les canaux actifs à leur valeur de fond (E)"><svg viewBox="0 0 24 24"><path d="M8 20h12"/><path d="M4.5 15.5l9-9a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L11 19H8z"/><path d="M9 11l5 5"/></svg></button>
       <button class="tool" data-tool="smudge" title="Estompe / doigt (S)"><svg viewBox="0 0 24 24"><path d="M9 13V5.5a1.5 1.5 0 0 1 3 0V11"/><path d="M12 10.5a1.5 1.5 0 0 1 3 0V12"/><path d="M15 11.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a5 5 0 0 1-4-2l-3-4a1.5 1.5 0 0 1 2.3-2L9 15"/></svg></button>
       <button class="tool" data-tool="blur" title="Flou (R)"><svg viewBox="0 0 24 24"><path d="M12 3.5c3 4 5.5 7 5.5 10a5.5 5.5 0 0 1-11 0c0-3 2.5-6 5.5-10z"/><path d="M9.5 14.5a2.5 2.5 0 0 0 2.5 2.5"/></svg></button>
-      <button class="tool" data-tool="cut" title="Découpe trim sheet (K) : clic = bande horizontale · Maj+clic (ou un doigt posé) = coupe verticale · glisser = déplacer · double-clic = supprimer"><svg viewBox="0 0 24 24"><path d="M3 9h18"/><path d="M3 15h18"/><path d="M12 9v6"/><circle cx="6" cy="20" r="1.6"/><circle cx="18" cy="20" r="1.6"/></svg></button>
+      <button class="tool" data-tool="cut" title="Découpe trim sheet (K) : clic = bande horizontale · bouton ═/║ ou D = changer de sens · Maj+clic (ou un doigt posé) = l’autre sens · glisser = déplacer · double-clic = supprimer"><svg viewBox="0 0 24 24"><path d="M3 9h18"/><path d="M3 15h18"/><path d="M12 9v6"/><circle cx="6" cy="20" r="1.6"/><circle cx="18" cy="20" r="1.6"/></svg></button>
       <button class="tool" data-tool="zone" title="Choisir une zone à isoler (Z, ou Ctrl+clic avec n'importe quel outil) : on ne peint plus que dedans · Échap pour libérer"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1.5" stroke-dasharray="3 2"/><rect x="8" y="9" width="8" height="6" rx="1"/></svg></button>
       <button class="tool" data-tool="picker" title="Pipette (I ou Alt maintenu)"><svg viewBox="0 0 24 24"><path d="M14 6l4 4"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L17 9l-2-2z"/><path d="M15 8L6 17l-1 3 3-1 9-9"/></svg></button>
       <div class="tsep"></div>
@@ -436,7 +436,8 @@ body.simple.pinLayers #secLayers .note{display:none}
           <button id="bFit" title="Recadrer (F) — remet aussi la vue droite">Recadrer</button>
           <button id="bRot" style="display:none" title="Vue tournée — clic pour la remettre droite">↻ 0°</button>
           <span class="tag" id="zoomTag">100%</span>
-          <span class="tsbar" id="tsBarCut"><span class="tag">Grille</span><select id="tsSnap2" title="Aimantation des lignes de découpe"></select><button id="tsOk" class="primary" title="Valider la découpe et passer au choix de zone (Entrée)">✓ Valider</button></span>
+          <span class="tsbar" id="tsBarCut"><button id="tsDir" title="Sens des lignes de découpe (D) — Maj ou un doigt posé inverse le temps du clic">═ Horizontale</button><span class="tag">Grille</span><select id="tsSnap2" title="Aimantation des lignes de découpe"></select><button id="tsOk" class="primary" title="Valider la découpe et passer au choix de zone (Entrée)">✓ Valider</button></span>
+          <span class="tsbar" id="xfBar"><span class="tag">Transformer</span><span class="seg"><button data-xm="free" title="Libre : coins = échelle proportionnelle (Maj = libre), bords = un axe, dehors = rotation (Maj = 15°), Alt = depuis le centre">Libre</button><button data-xm="skew" title="Skew : les bords glissent (Alt = symétrique)">Skew</button><button data-xm="distort" title="Déformer : chaque coin bouge seul (perspective) — aussi avec Ctrl en mode Libre">Déformer</button></span><button id="xfFlH" title="Miroir horizontal">⇋</button><button id="xfFlV" title="Miroir vertical">⇵</button><button id="xfR90" title="Rotation 90°">↻ 90°</button><button id="xfFit" title="Remplir la zone du trim sheet sous l’image (ou toute la texture)">Ajuster à la zone</button><button id="xfSnap" title="Aimanter aux bords de la texture et des zones du trim sheet">🧲</button><button id="xfNo" title="Annuler (Échap)">✕</button><button id="xfOk" class="primary" style="background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:600" title="Valider (Entrée)">✓ Valider</button></span>
           <span class="tsbar" id="tsBarZone"><button id="tsFree2" title="Peindre à nouveau sur toute la texture (Échap)">Libérer la zone</button></span>
         </div>
         <div id="udBar" style="display:none"></div>
@@ -478,6 +479,7 @@ body.simple.pinLayers #secLayers .note{display:none}
           <button id="lyDown" class="ghost" title="Descendre">▼</button>
           <button id="lyMerge" class="ghost" title="Fusionner avec le calque du dessous">⤓</button>
           <button id="lyDel" class="ghost" title="Supprimer le calque">🗑</button>
+          <button id="lyXf" title="Transformer le calque : déplacer, échelle, rotation, skew, perspective (Maj+T)">⤡ Transformer</button>
           <button id="lyMask" title="Ajouter / retirer un masque de calque">◐ Masque</button>
           <button id="lyClip" title="Masque d'écrêtage : n'afficher ce calque que sur le calque du dessous">↳ Écrêter</button>
           <button id="lyPin" class="ghost" title="Épingler : garder la colonne Calques visible quand les panneaux sont masqués (Tab) ou en mode épuré">📌</button>
@@ -762,7 +764,7 @@ function initLayers() {
   LAYERS.push(L); activeLayer = 0; renderLayers();
 }
 function clearHistory() { undoStack.length = 0; redoStack.length = 0; undoBytes = 0; refreshUndoBtns(); }
-function layerOp(fn) { if (stroke) return; fn(); compAll(); renderLayers(); dirtyDoc = autoDirty = true; }
+function layerOp(fn) { if (stroke) return; if (XF.on && XF.L) xfCommit(); fn(); compAll(); renderLayers(); dirtyDoc = autoDirty = true; }
 function addLayer() {
   layerOp(() => { const L = mkLayer('Calque ' + (layerSeq++)); LAYERS.splice(activeLayer + 1, 0, L); activeLayer++; });
 }
@@ -1957,6 +1959,7 @@ function drawCursor() { // curseur du pinceau : canvas séparé, sans redessiner
   const cc = $('#c2dCur'), dpr = dpr2D(), [w, h] = viewSize(), cw = Math.round(w * dpr), chh = Math.round(h * dpr);
   if (cc.width !== cw || cc.height !== chh) { cc.width = cw; cc.height = chh; }
   const g = cc.getContext('2d'); g.clearRect(0, 0, cw, chh);
+  if (XF.on) { if (!panning) xfDraw(g, dpr); return; }
   if (V.inside && !panning && S.tool === 'cut' && !(V.ctrl && tsHasCuts())) drawCutPreview(g, dpr);
   if (V.inside && !panning && (S.tool === 'zone' || (V.ctrl && tsHasCuts()))) drawZoneHover(g, dpr);
   if (V.inside && !panning && (S.tool === 'picker' || altDown) && S.tool !== 'cut' && S.tool !== 'zone') drawPickRing(g, dpr);
@@ -2116,6 +2119,7 @@ c2d.addEventListener('pointerdown', e => {
   if (e.button === 1 || e.button === 2 || spaceDown) { panning = { sx, sy, ox: V.ox, oy: V.oy, id: e.pointerId }; c2d.style.cursor = 'grabbing'; return; }
   if (e.button !== 0) return;
   const [tx, ty] = screenToTex(sx, sy);
+  if (XF.on) { xfDown(tx, ty, e); return; }
   if (S.tool === 'zone' || ((e.ctrlKey || e.metaKey) && tsHasCuts())) { zonePick(tx, ty); return; }
   if (S.tool === 'cut') { cutDown(tx, ty, e); return; }
   if (S.tool === 'picker' || e.altKey) { pickAt(tx, ty); stroke = null; picking = true; return; }
@@ -2127,6 +2131,9 @@ let picking = false;
    Trim sheet : découpe en bandes horizontales puis en zones, et isolation d'une zone
    ========================================================================= */
 const TS = { show: false, snap: 16, tree: null, selPt: null };
+let cutDir = 'h'; try { cutDir = localStorage.getItem('pm_cutdir') === 'v' ? 'v' : 'h'; } catch (_) {}
+function cutD(inv) { return inv ? (cutDir === 'h' ? 'v' : 'h') : cutDir; } // Maj (ou un doigt posé) inverse le sens choisi
+function setCutDir(d) { cutDir = d; try { localStorage.setItem('pm_cutdir', d); } catch (_) {} const b = $('#tsDir'); if (b) { b.textContent = d === 'h' ? '═ Horizontale' : '║ Verticale'; b.classList.toggle('on', d === 'v'); } needCur = true; }
 let cutDrag = null, cutLastTap = { t: 0, node: null };
 // arbre de découpe : chaque nœud est un rectangle, coupé une fois (h ou v) en deux enfants a / b
 function tsRoot() { if (!TS.tree) TS.tree = { s: null }; return TS.tree; }
@@ -2218,7 +2225,7 @@ function cutDown(tx, ty, e) {
     if (cutLastTap.node === h.node && now - cutLastTap.t < 380) { tsDelete(h); cutLastTap = { t: 0, node: null }; return; }
     cutLastTap = { t: now, node: h.node }; cutDrag = { h, ox: tx - x, oy: ty - y }; return;
   }
-  tsCut(x, y, (e.shiftKey || touchHeld > 0) ? 'v' : 'h');
+  tsCut(x, y, cutD(e.shiftKey || touchHeld > 0));
   TS.show = true; tsUI();
 }
 function cutMove(tx, ty) {
@@ -2308,7 +2315,7 @@ function drawCutPreview(g, dpr) {
       g.stroke(); return;
     }
     const L = tsZoneAt(x, y); if (!L) return;
-    const d = (V.shift || touchHeld > 0) ? 'v' : 'h';
+    const d = cutD(V.shift || touchHeld > 0);
     res = tsSmart(d === 'h' ? y : x, d, L);
   }
   if (!res) return;
@@ -2340,7 +2347,7 @@ function tsUI() {
   const z = tsZone(), nz = tsZones().length;
   $('#tsInfo').innerHTML = (tsHasCuts() ? `${nz} zone(s). ` : 'Aucune découpe. ')
     + (z ? `<b>Zone isolée : ${z.w} × ${z.h} px</b> — on ne peint que dedans, et le raccord se fait sur ses bords.` : 'On peint sur toute la texture.')
-    + '<br>Découpe : clic = coupe horizontale de la zone sous le curseur · Maj+clic (ou un doigt posé) = coupe verticale · glisser une ligne = la déplacer · double-clic = la supprimer.';
+    + '<br>Découpe : clic = coupe horizontale de la zone sous le curseur · bouton ═/║ ou D = changer de sens · Maj+clic (ou un doigt posé) = l’autre sens · glisser une ligne = la déplacer · double-clic = la supprimer.';
   $('#tsFree').disabled = !z;
 }
 function initTS() {
@@ -2352,6 +2359,7 @@ function initTS() {
   sel2.onchange = () => { TS.snap = +sel2.value; tsChanged(); };
   $('#tsOk').onclick = tsValidate; $('#tsFree2').onclick = tsFree;
   $('#tsShow').onchange = e => { TS.show = e.target.checked; tsChanged(); };
+  $('#tsDir').onclick = () => setCutDir(cutDir === 'h' ? 'v' : 'h'); setCutDir(cutDir);
   $('#tsCut').onclick = () => setTool('cut'); $('#tsZone').onclick = () => setTool('zone');
   $('#tsFree').onclick = tsFree;
   $('#tsClear').onclick = () => { if (tsHasCuts() && !confirm('Supprimer toute la découpe ?')) return; TS.tree = null; TS.selPt = null; tsChanged(); updateStatus(); };
@@ -2366,6 +2374,7 @@ c2d.addEventListener('pointermove', e => {
   if (panning) { V.ox = panning.ox + sx - panning.sx; V.oy = panning.oy + sy - panning.sy; need2D = true; return; }
   const [tx, ty] = screenToTex(sx, sy);
   updatePos(tx, ty); V.shift = e.shiftKey; V.ctrl = e.ctrlKey || e.metaKey;
+  if (XF.on) { xfMove(tx, ty, e); return; }
   if (cutDrag) { cutMove(tx, ty); return; }
   if (picking) { pickAt(tx, ty); return; }
   if (stroke && e.pointerType === 'pen') penMark();
@@ -2387,6 +2396,7 @@ function endPointer(e) {
   }
   if (rotating) { rotating = null; c2d.style.cursor = spaceDown ? 'grab' : 'crosshair'; return; }
   if (panning) { panning = null; c2d.style.cursor = spaceDown ? 'grab' : 'crosshair'; return; }
+  if (XF.drag) { xfUp(); return; }
   picking = false; cutDrag = null;
   if (stroke && !stroke.from3D) endStroke();
 }
@@ -4853,7 +4863,7 @@ async function dlgOpen() {
 async function dlgImport() { const f = await pickFile('image/*'); if (f) importIntoChannel(f); }
 
 $('#bNew').onclick = dlgNew; $('#bOpen').onclick = dlgOpen; $('#bSave').onclick = () => saveProject();
-$('#bImport').onclick = dlgImport; $('#bResize').onclick = dlgResize; $('#bExport').onclick = dlgExport;
+$('#bImport').onclick = async () => { const f = await pickFile('image/*'); if (f) importAsLayer(f); }; $('#bResize').onclick = dlgResize; $('#bExport').onclick = dlgExport;
 $('#projSel').onchange = e => applyProjectPreset(e.target.value);
 $('#bToGray').onclick = dlgToGray; $('#bToNormal').onclick = dlgToNormal;
 document.querySelectorAll('#seg2D button').forEach(b => b.onclick = () => setView2D(b.dataset.v)); setView2D(L2.mode);
@@ -4996,6 +5006,267 @@ function togglePanels() {
   layoutCols();
 }
 
+/* =========================================================================
+   TRANSFORMATION DE CALQUE — import d'image en calque, déplacer / échelle /
+   rotation / skew / déformation par les coins (perspective), aimanté aux zones
+   ========================================================================= */
+const XF = { on: false, L: null, src: {}, sw: 1, sh: 1, ed: null, q: null, isNew: false, drag: null, mode: 'free', snap: true, hov: null, raf: 0 };
+const xfV = (a, b) => [b[0] - a[0], b[1] - a[1]];
+const xfMid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+const xfC = q => [(q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4, (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4];
+const xfRect = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+function xfSq2Quad(q) { // carré unité -> quadrilatère (homographie)
+  const [x0, y0] = q[0], [x1, y1] = q[1], [x2, y2] = q[2], [x3, y3] = q[3];
+  const dx1 = x1 - x2, dx2 = x3 - x2, dy1 = y1 - y2, dy2 = y3 - y2, sx = x0 - x1 + x2 - x3, sy = y0 - y1 + y2 - y3;
+  let g = 0, h = 0;
+  if (Math.abs(sx) > 1e-9 || Math.abs(sy) > 1e-9) { const den = dx1 * dy2 - dx2 * dy1 || 1e-9; g = (sx * dy2 - dx2 * sy) / den; h = (dx1 * sy - sx * dy1) / den; }
+  const a = x1 - x0 + g * x1, b = x3 - x0 + h * x3, d = y1 - y0 + g * y1, e = y3 - y0 + h * y3;
+  return (u, v) => { const w = g * u + h * v + 1; return [(a * u + b * v + x0) / w, (d * u + e * v + y0) / w]; };
+}
+function xfIsPara(q) { return Math.abs(q[0][0] + q[2][0] - q[1][0] - q[3][0]) < 0.05 && Math.abs(q[0][1] + q[2][1] - q[1][1] - q[3][1]) < 0.05; }
+function xfTri(g, img, s0, s1, s2, d0, d1, d2) { // triangle source -> destination (affine), découpé
+  const den = (s1[0] - s0[0]) * (s2[1] - s0[1]) - (s2[0] - s0[0]) * (s1[1] - s0[1]); if (!den) return;
+  const a = ((d1[0] - d0[0]) * (s2[1] - s0[1]) - (d2[0] - d0[0]) * (s1[1] - s0[1])) / den;
+  const b = ((d1[1] - d0[1]) * (s2[1] - s0[1]) - (d2[1] - d0[1]) * (s1[1] - s0[1])) / den;
+  const c = ((d2[0] - d0[0]) * (s1[0] - s0[0]) - (d1[0] - d0[0]) * (s2[0] - s0[0])) / den;
+  const d = ((d2[1] - d0[1]) * (s1[0] - s0[0]) - (d1[1] - d0[1]) * (s2[0] - s0[0])) / den;
+  const e = d0[0] - a * s0[0] - c * s0[1], f = d0[1] - b * s0[0] - d * s0[1];
+  const cx = (d0[0] + d1[0] + d2[0]) / 3, cy = (d0[1] + d1[1] + d2[1]) / 3, grow = p => { const dx = p[0] - cx, dy = p[1] - cy, l = Math.hypot(dx, dy) || 1; return [p[0] + dx / l * 0.7, p[1] + dy / l * 0.7]; };
+  const p0 = grow(d0), p1 = grow(d1), p2 = grow(d2);
+  g.save(); g.beginPath(); g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); g.lineTo(p2[0], p2[1]); g.closePath(); g.clip();
+  g.setTransform(a, b, c, d, e, f);
+  const sx0 = Math.max(0, Math.floor(Math.min(s0[0], s1[0], s2[0])) - 1), sy0 = Math.max(0, Math.floor(Math.min(s0[1], s1[1], s2[1])) - 1);
+  const sx1 = Math.min(img.width, Math.ceil(Math.max(s0[0], s1[0], s2[0])) + 1), sy1 = Math.min(img.height, Math.ceil(Math.max(s0[1], s1[1], s2[1])) + 1);
+  if (sx1 > sx0 && sy1 > sy0) g.drawImage(img, sx0, sy0, sx1 - sx0, sy1 - sy0, sx0, sy0, sx1 - sx0, sy1 - sy0);
+  g.restore();
+}
+function xfDrawQuad(g, img, q, n) {
+  const sw = img.width, sh = img.height;
+  if (xfIsPara(q)) {
+    const [a, b, , d] = q; g.save();
+    g.setTransform((b[0] - a[0]) / sw, (b[1] - a[1]) / sw, (d[0] - a[0]) / sh, (d[1] - a[1]) / sh, a[0], a[1]);
+    g.drawImage(img, 0, 0); g.restore(); return;
+  }
+  const H = xfSq2Quad(q), P = [];
+  for (let j = 0; j <= n; j++) { const r = []; for (let i = 0; i <= n; i++) r.push(H(i / n, j / n)); P.push(r); }
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const s00 = [i / n * sw, j / n * sh], s10 = [(i + 1) / n * sw, j / n * sh], s11 = [(i + 1) / n * sw, (j + 1) / n * sh], s01 = [i / n * sw, (j + 1) / n * sh];
+    xfTri(g, img, s00, s10, s11, P[j][i], P[j][i + 1], P[j + 1][i + 1]);
+    xfTri(g, img, s00, s11, s01, P[j][i], P[j + 1][i + 1], P[j + 1][i]);
+  }
+}
+function xfRender(hq) {
+  if (!XF.on) return;
+  const q = XF.q, xs = q.map(p => p[0]), ys = q.map(p => p[1]);
+  const bx0 = Math.min(...xs), bx1 = Math.max(...xs), by0 = Math.min(...ys), by1 = Math.max(...ys);
+  const offs = [];
+  for (const ox of S.wrapX ? [-S.W, 0, S.W] : [0]) for (const oy of S.wrapY ? [-S.H, 0, S.H] : [0])
+    if (bx1 + ox > 0 && bx0 + ox < S.W && by1 + oy > 0 && by0 + oy < S.H) offs.push([ox, oy]);
+  const n = hq ? 40 : 14;
+  for (const id in XF.src) {
+    const lc = ensureLC(XF.L.ch[id]), g = lc.ctx;
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.filter = 'none';
+    g.clearRect(0, 0, S.W, S.H); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = hq ? 'high' : 'medium';
+    for (const [ox, oy] of offs) xfDrawQuad(g, XF.src[id], q.map(p => [p[0] + ox, p[1] + oy]), n);
+    g.restore();
+    compRect(id, 0, 0, S.W, S.H);
+  }
+  need2D = true; needCur = true; texForce = true; need3D = true;
+}
+function xfSoon() { if (XF.raf) return; XF.raf = requestAnimationFrame(() => { XF.raf = 0; xfRender(false); }); }
+function xfBegin(L, src, q, isNew) {
+  const chs = Object.keys(src).map(id => ensureLC(L.ch[id]));
+  Object.assign(XF, { on: true, L, src, q, isNew, drag: null, hov: null, ed: beginEdit(chs) });
+  xfUI(); xfRender(true); fitIfOutside();
+}
+function fitIfOutside() { const c = xfC(XF.q); if (c[0] < 0 || c[1] < 0 || c[0] > S.W || c[1] > S.H) fitView(); }
+// Ctrl+T : transformer le contenu du calque actif (tous ses canaux)
+function xfStart() {
+  if (XF.on) return; if (stroke) return;
+  const L = LAYERS[activeLayer]; if (!L) return;
+  if (L.base) { toast('Le calque « Fond » ne se transforme pas — mets ton contenu sur un calque', 2600); return; }
+  const ids = ORDER.filter(id => L.ch[id].canvas && L.ch[id].canvas.width === S.W);
+  if (!ids.length) { toast('Calque vide : rien à transformer'); return; }
+  // boîte englobante du contenu, cherchée sur une copie réduite (rapide même en 4096)
+  const k = Math.min(1, 512 / Math.max(S.W, S.H)), w = Math.max(1, Math.round(S.W * k)), h = Math.max(1, Math.round(S.H * k));
+  const t = mkCanvas(w, h), tx = t.getContext('2d', { willReadFrequently: true });
+  for (const id of ids) tx.drawImage(L.ch[id].canvas, 0, 0, w, h);
+  const d = tx.getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 0) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) { toast('Calque vide : rien à transformer'); return; }
+  const X0 = Math.max(0, Math.floor((x0 - 1) / k)), Y0 = Math.max(0, Math.floor((y0 - 1) / k)), X1 = Math.min(S.W, Math.ceil((x1 + 2) / k)), Y1 = Math.min(S.H, Math.ceil((y1 + 2) / k));
+  const src = {}; for (const id of ids) src[id] = crop(L.ch[id].canvas, X0, Y0, X1 - X0, Y1 - Y0);
+  xfBegin(L, src, xfRect(X0, Y0, X1 - X0, Y1 - Y0), false);
+  toast('Transformer : glisser = déplacer · coins = échelle · dehors = rotation · Ctrl = déformer (perspective) · Entrée = valider · Échap = annuler', 3500);
+}
+async function importAsLayer(f, name) {
+  if (XF.on) xfCommit();
+  let img; try { img = await loadImage(URL.createObjectURL(f)); } catch (_) { toast('Image illisible'); return; }
+  const id = S.viewCh, gray = CH[id].type === 'gray';
+  let sw = img.naturalWidth || img.width, sh = img.naturalHeight || img.height;
+  const k = Math.min(1, Math.max(S.W, S.H) * 2 / Math.max(sw, sh)); sw = Math.max(1, Math.round(sw * k)); sh = Math.max(1, Math.round(sh * k));
+  const c = mkCanvas(sw, sh), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; if (gray) x.filter = 'grayscale(1)'; x.drawImage(img, 0, 0, sw, sh);
+  const nm = name || (f.name ? f.name.replace(/\.[^.]+$/, '') : 'Image');
+  layerOp(() => { const L = mkLayer(nm.slice(0, 40)); LAYERS.splice(activeLayer + 1, 0, L); activeLayer++; });
+  const L = LAYERS[activeLayer];
+  const R = tsZone() || { x: 0, y: 0, w: S.W, h: S.H }, s = Math.min(1, R.w / sw, R.h / sh);
+  const w = sw * s, h = sh * s;
+  xfBegin(L, { [id]: c }, xfRect(R.x + (R.w - w) / 2, R.y + (R.h - h) / 2, w, h), true);
+  toast(`Image importée en calque (${CH[id].name}) — place-la puis Entrée pour valider`, 3200);
+}
+function xfCommit() {
+  if (!XF.on) return;
+  if (XF.raf) { cancelAnimationFrame(XF.raf); XF.raf = 0; }
+  xfRender(true);
+  bboxAdd(XF.ed, 0, 0, S.W, S.H); endEdit(XF.ed, XF.isNew ? 'Import image' : 'Transformation');
+  XF.on = false; XF.src = {}; XF.drag = null; xfUI(); renderLayers(); c2d.style.cursor = 'crosshair';
+  need2D = true; needCur = true; need3D = true; texForce = true; dirtyDoc = autoDirty = true;
+}
+function xfCancel() {
+  if (!XF.on) return;
+  if (XF.raf) { cancelAnimationFrame(XF.raf); XF.raf = 0; }
+  const L = XF.L;
+  for (const ch of XF.ed.chs) { ch.ctx.save(); ch.ctx.setTransform(1, 0, 0, 1, 0, 0); ch.ctx.clearRect(0, 0, S.W, S.H); ch.ctx.drawImage(ch.snap, 0, 0); ch.ctx.restore(); }
+  XF.on = false; XF.src = {}; XF.drag = null;
+  if (XF.isNew) { const i = LAYERS.indexOf(L); if (i > 0) { LAYERS.splice(i, 1); activeLayer = Math.max(0, Math.min(i - 1, LAYERS.length - 1)); } }
+  compAll(); renderLayers(); xfUI(); c2d.style.cursor = 'crosshair'; need3D = true; toast(XF.isNew ? 'Import annulé' : 'Transformation annulée', 900);
+}
+/* ---- interaction ---- */
+function xfInside(q, x, y) { let inn = false; for (let i = 0, j = 3; i < 4; j = i++) { const [xi, yi] = q[i], [xj, yj] = q[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inn = !inn; } return inn; }
+function xfHit(x, y) {
+  const q = XF.q, tol = 9 / V.zoom;
+  for (let i = 0; i < 4; i++) if (Math.hypot(q[i][0] - x, q[i][1] - y) < tol) return { t: 'c', i };
+  for (let i = 0; i < 4; i++) { const m = xfMid(q[i], q[(i + 1) % 4]); if (Math.hypot(m[0] - x, m[1] - y) < tol) return { t: 'e', i }; }
+  return xfInside(q, x, y) ? { t: 'm' } : { t: 'r' };
+}
+function xfCands(ax) { // lignes d'aimantation : bords et milieu de la texture, bords des zones du trim sheet
+  const W = ax ? S.H : S.W, out = [0, W / 2, W];
+  if (tsHasCuts()) for (const z of tsZones()) { if (ax) out.push(z.y, z.y + z.h); else out.push(z.x, z.x + z.w); }
+  return out;
+}
+function xfSnapVal(v, ax, best) { const tol = 8 / V.zoom; let r = null; for (const c of xfCands(ax)) { const d = c - v; if (Math.abs(d) < tol && (r === null || Math.abs(d) < Math.abs(r))) r = d; } return r; }
+// repère local de la transformation (axes u = haut, v = gauche) pour l'échelle
+function xfLocal(q0, anchor) {
+  const u = xfV(q0[0], q0[1]), v = xfV(q0[0], q0[3]), det = u[0] * v[1] - u[1] * v[0] || 1e-9;
+  const to = p => { const dx = p[0] - anchor[0], dy = p[1] - anchor[1]; return [(dx * v[1] - dy * v[0]) / det, (u[0] * dy - u[1] * dx) / det]; };
+  const from = l => [anchor[0] + l[0] * u[0] + l[1] * v[0], anchor[1] + l[0] * u[1] + l[1] * v[1]];
+  return { to, from };
+}
+function xfDown(tx, ty, e) {
+  const h = xfHit(tx, ty);
+  XF.drag = { h, p0: [tx, ty], q0: XF.q.map(p => p.slice()) };
+  if (h.t === 'r') { const c = xfC(XF.q); XF.drag.c = c; XF.drag.a0 = Math.atan2(ty - c[1], tx - c[0]); }
+}
+function xfMove(tx, ty, e) {
+  if (!XF.drag) {
+    const h = xfHit(tx, ty), key = h.t + (h.i ?? '');
+    if (key !== XF.hov) { XF.hov = key; c2d.style.cursor = h.t === 'm' ? 'move' : h.t === 'r' ? 'alias' : (e.ctrlKey || e.metaKey || XF.mode !== 'free') ? 'crosshair' : (h.t === 'c' ? (h.i % 2 ? 'nesw-resize' : 'nwse-resize') : (h.i % 2 ? 'ew-resize' : 'ns-resize')); }
+    needCur = true; return;
+  }
+  const D = XF.drag, h = D.h, q0 = D.q0, dx = tx - D.p0[0], dy = ty - D.p0[1];
+  const ctrl = e.ctrlKey || e.metaKey, shift = e.shiftKey, alt = e.altKey, snap = XF.snap;
+  let q;
+  if (h.t === 'm') {
+    q = q0.map(p => [p[0] + dx, p[1] + dy]);
+    if (snap) {
+      const xs = q.map(p => p[0]), ys = q.map(p => p[1]), mx = [Math.min(...xs), (Math.min(...xs) + Math.max(...xs)) / 2, Math.max(...xs)], my = [Math.min(...ys), (Math.min(...ys) + Math.max(...ys)) / 2, Math.max(...ys)];
+      let sx = null, sy = null; for (const v of mx) { const r = xfSnapVal(v, 0); if (r !== null && (sx === null || Math.abs(r) < Math.abs(sx))) sx = r; }
+      for (const v of my) { const r = xfSnapVal(v, 1); if (r !== null && (sy === null || Math.abs(r) < Math.abs(sy))) sy = r; }
+      q = q.map(p => [p[0] + (sx || 0), p[1] + (sy || 0)]);
+    }
+  } else if (h.t === 'r') {
+    let a = Math.atan2(ty - D.c[1], tx - D.c[0]) - D.a0; if (shift) a = Math.round(a / (Math.PI / 12)) * (Math.PI / 12);
+    const c = Math.cos(a), s = Math.sin(a); q = q0.map(p => { const x = p[0] - D.c[0], y = p[1] - D.c[1]; return [D.c[0] + x * c - y * s, D.c[1] + x * s + y * c]; });
+  } else if (h.t === 'c' && (ctrl || XF.mode === 'distort')) { // déformer : un seul coin (perspective)
+    q = q0.map(p => p.slice()); let nx = q0[h.i][0] + dx, ny = q0[h.i][1] + dy;
+    if (snap) { const rx = xfSnapVal(nx, 0), ry = xfSnapVal(ny, 1); if (rx !== null) nx += rx; if (ry !== null) ny += ry; }
+    q[h.i] = [nx, ny];
+  } else if (h.t === 'e' && (ctrl || XF.mode === 'skew' || XF.mode === 'distort')) { // skew : le bord glisse
+    const i = h.i, j = (i + 1) % 4; let mv = [dx, dy];
+    if (XF.mode !== 'distort' || ctrl) { const ed = xfV(q0[i], q0[j]), l2 = ed[0] * ed[0] + ed[1] * ed[1] || 1, t = (dx * ed[0] + dy * ed[1]) / l2; mv = [ed[0] * t, ed[1] * t]; }
+    q = q0.map(p => p.slice()); q[i] = [q0[i][0] + mv[0], q0[i][1] + mv[1]]; q[j] = [q0[j][0] + mv[0], q0[j][1] + mv[1]];
+    if (alt) { const k = (i + 2) % 4, l = (i + 3) % 4; q[k] = [q0[k][0] - mv[0], q0[k][1] - mv[1]]; q[l] = [q0[l][0] - mv[0], q0[l][1] - mv[1]]; }
+  } else if (h.t === 'c' && XF.mode === 'skew') { // skew en mode dédié depuis un coin : glisse le long du bord le plus proche du geste
+    q = q0.map(p => p.slice()); q[h.i] = [q0[h.i][0] + dx, q0[h.i][1] + dy];
+  } else { // échelle (coin = proportionnel, Maj = libre ; bord = un axe) ; Alt = depuis le centre
+    const anchor = alt ? xfC(q0) : h.t === 'c' ? q0[(h.i + 2) % 4] : xfMid(q0[(h.i + 2) % 4], q0[(h.i + 3) % 4]);
+    const T = xfLocal(q0, anchor), start = h.t === 'c' ? q0[h.i] : xfMid(q0[h.i], q0[(h.i + 1) % 4]);
+    let target = [start[0] + dx, start[1] + dy];
+    if (snap) { const rx = xfSnapVal(target[0], 0), ry = xfSnapVal(target[1], 1); if (rx !== null) target[0] += rx; if (ry !== null) target[1] += ry; }
+    const ls = T.to(start), lt = T.to(target);
+    let fx = Math.abs(ls[0]) > 1e-6 ? lt[0] / ls[0] : 1, fy = Math.abs(ls[1]) > 1e-6 ? lt[1] / ls[1] : 1;
+    if (h.t === 'e') { if (h.i % 2) fy = 1; else fx = 1; if (shift) { const f = h.i % 2 ? fx : fy; fx = fy = f; } }
+    else if (!shift) { const f = (lt[0] * ls[0] + lt[1] * ls[1]) / (ls[0] * ls[0] + ls[1] * ls[1] || 1); fx = fy = f; }
+    q = q0.map(p => { const l = T.to(p); return T.from([l[0] * fx, l[1] * fy]); });
+  }
+  XF.q = q; xfSoon();
+}
+function xfUp() { XF.drag = null; if (XF.raf) { cancelAnimationFrame(XF.raf); XF.raf = 0; } xfRender(true); }
+function xfApply(fn) { if (!XF.on) return; XF.q = fn(XF.q); xfRender(true); }
+function xfFlip(hz) { xfApply(q => hz ? [q[1], q[0], q[3], q[2]] : [q[3], q[2], q[1], q[0]]); }
+function xfRot90(dir = 1) { xfApply(q => { const c = xfC(q); return q.map(p => { const x = p[0] - c[0], y = p[1] - c[1]; return dir > 0 ? [c[0] - y, c[1] + x] : [c[0] + y, c[1] - x]; }); }); }
+function xfFitZone() { // ajuste à la zone du trim sheet sous le centre (ou à toute la texture), en gardant l'orientation
+  xfApply(q => {
+    const c = xfC(q), z = tsHasCuts() ? (tsZoneAt(mod(c[0], S.W), mod(c[1], S.H)) || tsZone()) : null, R = z || { x: 0, y: 0, w: S.W, h: S.H };
+    const ox = z ? c[0] - mod(c[0], S.W) : 0, oy = z ? c[1] - mod(c[1], S.H) : 0;
+    const T = xfRect(R.x + ox, R.y + oy, R.w, R.h), out = [null, null, null, null], used = new Set();
+    for (const pass of [0, 1, 2, 3]) { let best = null; for (let i = 0; i < 4; i++) if (!out[i]) for (let k = 0; k < 4; k++) if (!used.has(k)) { const d = Math.hypot(q[i][0] - T[k][0], q[i][1] - T[k][1]); if (!best || d < best[0]) best = [d, i, k]; } out[best[1]] = T[best[2]].slice(); used.add(best[2]); }
+    return out;
+  });
+}
+function xfNudge(dx, dy) { xfApply(q => q.map(p => [p[0] + dx, p[1] + dy])); }
+function xfKey(e, k, ctrl) {
+  if (e.key === 'Enter') { e.preventDefault(); xfCommit(); return true; }
+  if (e.key === 'Escape' || (ctrl && k === 'z')) { e.preventDefault(); xfCancel(); return true; }
+  if (ctrl && k === 't') { e.preventDefault(); return true; }
+  const ar = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (ar) { e.preventDefault(); const s = e.shiftKey ? 10 : 1; xfNudge(ar[0] * s, ar[1] * s); return true; }
+  if (e.key === 'Control' || e.key === 'Meta') { XF.hov = null; }
+  return false;
+}
+function xfDraw(g, dpr) {
+  const q = XF.q, P = q.map(p => [(V.ox + p[0] * V.zoom) * dpr, (V.oy + p[1] * V.zoom) * dpr]);
+  g.save(); g.lineWidth = 1.5 * dpr;
+  for (const [col, off] of [['rgba(0,0,0,.7)', dpr], ['#ff8a3d', 0]]) { g.strokeStyle = col; g.beginPath(); P.forEach((p, i) => i ? g.lineTo(p[0] + off, p[1] + off) : g.moveTo(p[0] + off, p[1] + off)); g.closePath(); g.stroke(); }
+  if (!xfIsPara(q)) { // grille de perspective légère
+    const H = xfSq2Quad(q); g.strokeStyle = 'rgba(255,138,61,.35)'; g.lineWidth = dpr; g.beginPath();
+    for (const t of [1 / 3, 2 / 3]) { let a = H(t, 0), b = H(t, 1); g.moveTo((V.ox + a[0] * V.zoom) * dpr, (V.oy + a[1] * V.zoom) * dpr); g.lineTo((V.ox + b[0] * V.zoom) * dpr, (V.oy + b[1] * V.zoom) * dpr); a = H(0, t); b = H(1, t); g.moveTo((V.ox + a[0] * V.zoom) * dpr, (V.oy + a[1] * V.zoom) * dpr); g.lineTo((V.ox + b[0] * V.zoom) * dpr, (V.oy + b[1] * V.zoom) * dpr); }
+    g.stroke();
+  }
+  const box = (p, r) => { g.fillStyle = '#fff'; g.strokeStyle = 'rgba(0,0,0,.8)'; g.lineWidth = dpr; g.fillRect(p[0] - r, p[1] - r, 2 * r, 2 * r); g.strokeRect(p[0] - r + .5, p[1] - r + .5, 2 * r - 1, 2 * r - 1); };
+  P.forEach(p => box(p, 5 * dpr)); for (let i = 0; i < 4; i++) box(xfMid(P[i], P[(i + 1) % 4]), 3.5 * dpr);
+  const c = xfMid(xfMid(P[0], P[2]), xfMid(P[1], P[3])); g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(c[0] - 5 * dpr, c[1]); g.lineTo(c[0] + 5 * dpr, c[1]); g.moveTo(c[0], c[1] - 5 * dpr); g.lineTo(c[0], c[1] + 5 * dpr); g.stroke();
+  if (XF.drag) { // taille en pixels
+    const w = Math.hypot(...xfV(q[0], q[1])), h = Math.hypot(...xfV(q[0], q[3])), txt = `${Math.round(w)} × ${Math.round(h)} px`;
+    g.font = `600 ${11 * dpr}px system-ui, sans-serif`; const tw = g.measureText(txt).width + 12 * dpr;
+    g.fillStyle = 'rgba(20,21,25,.85)'; g.fillRect(V.mx * dpr + 14 * dpr, V.my * dpr + 10 * dpr, tw, 18 * dpr); g.fillStyle = '#e7e7ec'; g.fillText(txt, V.mx * dpr + 20 * dpr, V.my * dpr + 23 * dpr);
+  }
+  g.restore();
+}
+function xfUI() {
+  const b = $('#xfBar'); if (!b) return; b.classList.toggle('on', XF.on);
+  b.querySelectorAll('[data-xm]').forEach(x => x.classList.toggle('on', x.dataset.xm === XF.mode));
+  $('#xfSnap').classList.toggle('on', XF.snap);
+  const lb = $('#lyXf'); if (lb) lb.classList.toggle('on', XF.on);
+}
+function initXF() {
+  const b = $('#xfBar'); if (!b) return;
+  b.querySelectorAll('[data-xm]').forEach(x => x.onclick = () => { XF.mode = x.dataset.xm; XF.hov = null; xfUI(); });
+  $('#xfFlH').onclick = () => xfFlip(true); $('#xfFlV').onclick = () => xfFlip(false); $('#xfR90').onclick = () => xfRot90(1);
+  $('#xfFit').onclick = xfFitZone; $('#xfSnap').onclick = () => { XF.snap = !XF.snap; xfUI(); };
+  $('#xfOk').onclick = xfCommit; $('#xfNo').onclick = xfCancel;
+  const lb = $('#lyXf'); if (lb) lb.onclick = () => XF.on ? xfCommit() : xfStart();
+  // coller une image (Ctrl+V) = nouveau calque
+  window.addEventListener('paste', e => {
+    const t = (e.target.tagName || '').toLowerCase(); if (t === 'input' || t === 'textarea') return;
+    const it = [...(e.clipboardData ? e.clipboardData.items : [])].find(x => x.type.startsWith('image/'));
+    if (it) { e.preventDefault(); importAsLayer(it.getAsFile(), 'Image collée'); }
+  });
+  xfUI();
+}
+initXF();
+
+
 /* ---- drag & drop ---- */
 let dragDepth = 0;
 const inBrushZone = e => !!(e.target && e.target.closest && e.target.closest('#left'));
@@ -5018,7 +5289,7 @@ window.addEventListener('drop', async e => {
   if (abrs.length) { loadAbrFiles(abrs); return; }
   if (n.endsWith('.paintme')) { if (confirmDiscard()) openProject(f); }
   else if (/\.(glb|gltf|obj|fbx)$/.test(n)) loadModel(f);
-  else if (f.type.startsWith('image/')) importIntoChannel(f);
+  else if (f.type.startsWith('image/')) importAsLayer(f);
   else toast('Type de fichier non reconnu');
 });
 
@@ -5031,7 +5302,9 @@ window.addEventListener('keydown', e => {
   else if (altDown) altCombo = true;
   if (typing) return;
   const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
+  if (XF.on && xfKey(e, k, ctrl)) return;
   if (ctrl) {
+    if (k === 't') { e.preventDefault(); xfStart(); return; }
     if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
     else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
     else if (k === 's') { e.preventDefault(); saveProject(e.shiftKey); }
@@ -5059,7 +5332,9 @@ window.addEventListener('keydown', e => {
   if (k === 'n' && !e.ctrlKey && !e.metaKey) { if (S.engine === 'ink') setEngine('brush'); B.nm = !B.nm; nmSyncUI(); setBTab(B.nm ? 'normal' : 'classic'); toast('Peinture de normales ' + (B.nm ? 'activée' : 'désactivée'), 900); return; }
   if (k === 'w' && !e.ctrlKey && !e.metaKey) { B.wet = !B.wet; $('#wetOn').checked = B.wet; toast('Mélange ' + (B.wet ? 'activé' : 'désactivé'), 900); return; }
   if (k === 'z') { if (!e.repeat && S.tool !== 'zone') { zHold.on = true; zHold.t = performance.now(); zHold.prev = S.tool; zHold.picked = false; setTool('zone'); V.ctrl = false; } return; }
+  if (k === 'd' && S.tool === 'cut') { setCutDir(cutDir === 'h' ? 'v' : 'h'); toast('Découpe ' + (cutDir === 'h' ? 'horizontale' : 'verticale'), 800); return; }
   if (k === 'q') { setLazy(!S.lazyOn); toast('Lazy mouse ' + (S.lazyOn ? 'activé (corde ' + Math.round(S.lazy) + ' px)' : 'désactivé'), 900); return; }
+  if (k === 't' && e.shiftKey) { xfStart(); return; }
   const map = { b: 'brush', e: 'eraser', s: 'smudge', r: 'blur', i: 'picker', k: 'cut' };
   if (map[k]) { setTool(map[k]); return; }
   if (k === 'g') fillChannels();
