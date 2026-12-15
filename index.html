@@ -4490,9 +4490,9 @@ let fileHandle = null;
 /* =========================================================================
    Autosave : 3 fichiers en rotation (dossier choisi, sinon dans le navigateur)
    ========================================================================= */
-const AUTO = { on: true, min: 3, idx: 0, dir: null, dirName: '', perm: false, last: 0, lastTry: Date.now(), busy: false, where: '' };
-try { const a = JSON.parse(localStorage.getItem('pm_auto') || '{}'); AUTO.on = a.on ?? true; AUTO.min = a.min || 3; AUTO.idx = a.idx || 0; } catch (_) {}
-function autoCfgSave() { try { localStorage.setItem('pm_auto', JSON.stringify({ on: AUTO.on, min: AUTO.min, idx: AUTO.idx })); } catch (_) {} }
+const AUTO = { on: true, restore: true, min: 10, idx: 0, dir: null, dirName: '', perm: false, last: 0, lastTry: Date.now(), busy: false, where: '' };
+try { const a = JSON.parse(localStorage.getItem('pm_auto') || '{}'); AUTO.on = a.on ?? true; AUTO.restore = a.restore ?? true; AUTO.min = a.v2 ? (a.min || 10) : 10; AUTO.idx = a.idx || 0; } catch (_) {}
+function autoCfgSave() { try { localStorage.setItem('pm_auto', JSON.stringify({ v2: 1, on: AUTO.on, restore: AUTO.restore, min: AUTO.min, idx: AUTO.idx })); } catch (_) {} }
 let autoDB = null;
 const idbP = rq => new Promise((res, rej) => { rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error); });
 async function autoDBOpen() {
@@ -4548,6 +4548,7 @@ async function autoSaveNow(manual) {
       where = 'navigateur';
     }
     AUTO.last = Date.now(); AUTO.where = where;
+    try { await autoKV('session', { name: S.name, time: Date.now(), blob }); } catch (_) {}
     if (manual) toast(`Autosave ${slot}/3 → ${where}`);
     return true;
   } catch (e) { console.error(e); autoDirty = autoDirty || wasDirty; toast('Autosave impossible : ' + e.message, 4000); return false; }
@@ -4567,7 +4568,26 @@ function autoStatus(busy) {
 let lastInput = performance.now();
 for (const t of ['pointerdown', 'pointermove', 'keydown', 'wheel']) window.addEventListener(t, () => { lastInput = performance.now(); }, { capture: true, passive: true });
 setInterval(() => { if (AUTO.on && autoDirty && !stroke && performance.now() - lastInput > 4000 && Date.now() - AUTO.lastTry >= AUTO.min * 60000) autoSaveNow(); }, 2000);
-document.addEventListener('visibilitychange', () => { if (document.hidden && AUTO.on && autoDirty) autoSaveNow(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { prefsSave(); if ((AUTO.on || AUTO.restore) && autoDirty) autoSaveNow(); } });
+window.addEventListener('pagehide', () => { prefsSave(); if ((AUTO.on || AUTO.restore) && autoDirty) autoSaveNow(); });
+/* ---- session en cache : réglages du pinceau + dernier projet rouvert au démarrage (F5, crash, onglet fermé) ---- */
+let prefsLast = '';
+function prefsSave() { try { const j = JSON.stringify({ brush: S.brush, tool: S.tool }); if (j !== prefsLast) { localStorage.setItem('pm_userPrefs', j); prefsLast = j; } } catch (_) {} }
+function prefsLoad() {
+  try { const p = JSON.parse(localStorage.getItem('pm_userPrefs') || 'null'); if (!p) return;
+    if (p.brush) Object.assign(S.brush, p.brush); buildTip(); syncBrushUI(); if (p.tool) try { setTool(p.tool); } catch (_) {}
+  } catch (e) { console.warn(e); }
+}
+setInterval(prefsSave, 5000);
+async function sessionClear() { try { const db = await autoDBOpen(); if (db) await idbP(db.transaction('kv', 'readwrite').objectStore('kv').delete('session')); } catch (_) {} }
+async function sessionRestore() {
+  try {
+    const r = AUTO.restore ? await autoKV('session') : null;
+    if (r && r.blob) { await openProject(r.blob); fileHandle = null; dirtyDoc = true; toast('Session restaurée : ' + (r.name || 'projet') + ' (' + new Date(r.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ')', 4000); }
+  } catch (e) { console.warn('session', e); }
+  prefsLoad();
+}
+window.addEventListener('load', () => setTimeout(sessionRestore, 200));
 async function autoSlots() {
   const out = [];
   if (AUTO.dir && AUTO.perm) for (let i = 1; i <= 3; i++) {
@@ -4579,7 +4599,7 @@ async function autoSlots() {
 }
 async function dlgAuto() {
   const on = el('input', { type: 'checkbox' }); on.checked = AUTO.on; on.onchange = () => { AUTO.on = on.checked; autoCfgSave(); autoStatus(); };
-  const iv = el('select', {}, ...[1, 2, 3, 5, 10, 15].map(m => el('option', { value: m }, m + ' min'))); iv.value = AUTO.min;
+  const iv = el('select', {}, ...[1, 2, 3, 5, 10, 15, 20, 30].map(m => el('option', { value: m }, m + ' min'))); iv.value = AUTO.min;
   iv.onchange = () => { AUTO.min = +iv.value; autoCfgSave(); autoStatus(); };
   const dirLab = el('span', {}), dirBtn = el('button', {}, 'Choisir le dossier…'), regBtn = el('button', { class: 'primary' }, 'Réautoriser l\'accès');
   const slots = el('div', { class: 'slots' });
@@ -4598,11 +4618,14 @@ async function dlgAuto() {
   };
   dirBtn.onclick = async () => { if (await autoPickDir()) refresh(); };
   regBtn.onclick = async () => { await autoRegrant(); refresh(); };
+  const rs = el('input', { type: 'checkbox' }); rs.checked = AUTO.restore; rs.onchange = () => { AUTO.restore = rs.checked; autoCfgSave(); };
+  const clr = el('button', {}, 'Vider le cache de session'); clr.onclick = async () => { await sessionClear(); try { localStorage.removeItem('pm_userPrefs'); } catch (_) {} toast('Cache de session vidé'); };
   const now = el('button', {}, 'Sauvegarder maintenant'); now.onclick = async () => { await autoSaveNow(true); refresh(); };
   const body = el('div', { style: 'display:grid;gap:12px' },
     el('label', { class: 'chk' }, on, ' Sauvegarde automatique activée'),
     el('div', { class: 'fgrid' }, el('label', {}, 'Toutes les'), iv, el('label', {}, 'Dossier'), dirLab),
-    el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, dirBtn, regBtn, now),
+    el('label', { class: 'chk' }, rs, ' Rouvrir le dernier projet au démarrage (F5, plantage, onglet fermé)'),
+    el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, dirBtn, regBtn, now, clr),
     el('p', { class: 'note', style: 'margin:0' }, `Seulement si le projet a changé. Les fichiers ${autoName(1)} → ${autoName(3)} sont réécrits à tour de rôle : il y a toujours les 3 dernières versions, même sans avoir cliqué sur Enregistrer.`),
     el('div', { class: 'cvh' }, 'Sauvegardes disponibles'), slots);
   const close = modal('Sauvegarde automatique', body, [{ label: 'Fermer' }]);
