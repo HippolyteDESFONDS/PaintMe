@@ -624,7 +624,10 @@ const blobToDataURL = b => new Promise(r => { const fr = new FileReader(); fr.on
 function loadImage(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
 function pickFile(accept) {
   return new Promise(res => {
-    const f = $('#fileAny'); f.accept = accept; f.value = '';
+    const f = $('#fileAny');
+    // iOS grise les extensions qu'il ne connaît pas (.fbx, .paintme…) : on retire le filtre, l'extension est vérifiée après coup
+    const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    f.accept = (iOS && /(^|,)\s*\./.test(accept)) ? '' : accept; f.value = '';
     f.onchange = () => res(f.files[0] || null); f.click();
   });
 }
